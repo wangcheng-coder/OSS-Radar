@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 — 2026-12-14
+
+### Added
+- Health reports add `description_empty` when `description` is missing, null, or blank. A non-blank description does not add the flag. Evidence records `descriptionPresent`. The documentation score already skips description points in this case and is not changed again.
+
 ## 0.1.7 — 2026-12-14
 
 ### Added

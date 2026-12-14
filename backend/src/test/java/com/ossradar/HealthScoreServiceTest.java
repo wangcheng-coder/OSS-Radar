@@ -443,6 +443,32 @@ class HealthScoreServiceTest {
         assertEquals(4, ((Number) ((Map<?, ?>) four.get("evidence")).get("openPullCount")).intValue());
     }
 
+    @Test
+    void flagsABlankDescriptionWithoutChangingTheScoreASecondTime() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> present = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) present.get("riskFlags")).contains("description_empty"));
+        assertEquals(true, ((Map<?, ?>) present.get("evidence")).get("descriptionPresent"));
+        double docs = dimensionScore(present, "documentation_ci");
+
+        repo.put("description", "  ");
+        Map<String, Object> blank = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) blank.get("riskFlags")).contains("description_empty"));
+        assertEquals(false, ((Map<?, ?>) blank.get("evidence")).get("descriptionPresent"));
+
+        repo.putNull("description");
+        Map<String, Object> nil = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) nil.get("riskFlags")).contains("description_empty"));
+        assertEquals(((Number) blank.get("overallScore")).doubleValue(), ((Number) nil.get("overallScore")).doubleValue());
+        assertEquals(dimensionScore(blank, "documentation_ci"), dimensionScore(nil, "documentation_ci"));
+
+        repo.remove("description");
+        Map<String, Object> gone = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) gone.get("riskFlags")).contains("description_empty"));
+        assertEquals(dimensionScore(nil, "documentation_ci"), dimensionScore(gone, "documentation_ci"));
+        assertTrue(docs > dimensionScore(gone, "documentation_ci"));
+    }
+
     private ObjectNode pull(String field, Object value) {
         ObjectNode node = mapper.createObjectNode();
         if (value instanceof Instant instant) {
