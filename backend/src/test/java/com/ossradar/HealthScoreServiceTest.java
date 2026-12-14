@@ -220,6 +220,29 @@ class HealthScoreServiceTest {
         assertFalse(((Map<?, ?>) notAFork.get("evidence")).containsKey("ciWorkflowPresent"));
     }
 
+    @Test
+    void flagsAnEmptyTopicsArrayOnlyWhenTheFieldIsPresent() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> absent = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) absent.get("riskFlags")).contains("empty_topics"));
+        assertFalse(((Map<?, ?>) absent.get("evidence")).containsKey("topicCount"));
+
+        repo.putArray("topics");
+        Map<String, Object> empty = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) empty.get("riskFlags")).contains("empty_topics"));
+        assertEquals(0, ((Number) ((Map<?, ?>) empty.get("evidence")).get("topicCount")).intValue());
+
+        repo.putArray("topics").add("  ");
+        Map<String, Object> blankName = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) blankName.get("riskFlags")).contains("empty_topics"));
+        assertEquals(0, ((Number) ((Map<?, ?>) blankName.get("evidence")).get("topicCount")).intValue());
+
+        repo.putArray("topics").add("java").add(" ");
+        Map<String, Object> named = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) named.get("riskFlags")).contains("empty_topics"));
+        assertEquals(1, ((Number) ((Map<?, ?>) named.get("evidence")).get("topicCount")).intValue());
+    }
+
     private ObjectNode baseRepo() {
         ObjectNode repo = mapper.createObjectNode();
         repo.put("full_name", "acme/risk");

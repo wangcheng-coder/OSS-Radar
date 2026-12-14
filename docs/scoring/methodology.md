@@ -29,5 +29,6 @@ Each report includes: definition, inputs, formula notes, missing fields, analyze
 | `inactive_fork` | `fork=true` and `pushed_at` is missing, or the last push is more than 180 days old |
 | `bus_factor` | the contributor sample contains exactly one person. An empty sample does not set this flag |
 | `missing_ci` | the `.github/workflows` listing was fetched and has no `.yml` or `.yaml` file |
+| `empty_topics` | the repository payload includes a `topics` array and every entry is blank or the array is empty. A payload without `topics` does not set this flag. Evidence `topicCount` is the number of non-blank names |
 
-A 404 from the community profile omits the README and security-policy flags. It does not invent them. A workflows listing that was not fetched omits `missing_ci`. A 404 from that listing sets `missing_ci`.
+A 404 from the community profile omits the README and security-policy flags. It does not invent them. A workflows listing that was not fetched omits `missing_ci`. A 404 from that listing sets `missing_ci`. A repository payload without `topics` omits `empty_topics`.

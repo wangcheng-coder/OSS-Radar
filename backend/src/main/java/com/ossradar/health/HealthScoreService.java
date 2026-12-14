@@ -66,7 +66,8 @@ public class HealthScoreService {
                 "An archived repository caps the maintenance score at 15.",
                 "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; a missing profile does not invent those flags.",
                 "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml.",
-                "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points."));
+                "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points.",
+                "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -91,6 +92,9 @@ public class HealthScoreService {
         }
         String licenseSpdx = text(repo.path("license"), "spdx_id");
         evidence.put("licenseSpdx", licenseSpdx);
+        if (topicsPresent(repo)) {
+            evidence.put("topicCount", topicCount(repo));
+        }
         result.put("evidence", evidence);
         List<String> riskFlags = new ArrayList<>();
         if (archived) {
@@ -126,6 +130,9 @@ public class HealthScoreService {
         if (Boolean.FALSE.equals(workflowsPresent)) {
             riskFlags.add("missing_ci");
             missing.add("workflows");
+        }
+        if (topicsPresent(repo) && topicCount(repo) == 0) {
+            riskFlags.add("empty_topics");
         }
         result.put("riskFlags", riskFlags);
         result.put("kind", Map.of(
@@ -248,6 +255,21 @@ public class HealthScoreService {
                 "Lightweight documentation and project hygiene signals available from the GitHub repo API",
                 "heuristic points for description/issues/wiki/pages/license; a mapped SPDX id is +10 and NOASSERTION is not; README +10 and SECURITY.md +5 when the community profile is present",
                 evidence);
+    }
+
+    private static boolean topicsPresent(JsonNode repo) {
+        JsonNode topics = repo.get("topics");
+        return topics != null && topics.isArray();
+    }
+
+    private static int topicCount(JsonNode repo) {
+        int count = 0;
+        for (JsonNode topic : repo.get("topics")) {
+            if (topic != null && !topic.isNull() && !topic.asText("").isBlank()) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static Long daysSincePush(JsonNode repo, Instant now) {
