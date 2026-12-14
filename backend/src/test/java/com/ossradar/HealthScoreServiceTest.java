@@ -403,6 +403,56 @@ class HealthScoreServiceTest {
         assertEquals(overall, ((Number) noProfile.get("overallScore")).doubleValue());
     }
 
+    @Test
+    void flagsAFewOpenPullsOnlyWhenEveryDatedItemIsOlderThan90Days() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) missing.get("riskFlags")).contains("few_open_prs_stale"));
+        assertFalse(((Map<?, ?>) missing.get("evidence")).containsKey("openPullCount"));
+        double overall = ((Number) missing.get("overallScore")).doubleValue();
+
+        repo.putArray("pulls");
+        Map<String, Object> empty = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) empty.get("riskFlags")).contains("few_open_prs_stale"));
+        assertEquals(0, ((Number) ((Map<?, ?>) empty.get("evidence")).get("openPullCount")).intValue());
+
+        ObjectNode stale = pull("updated_at", Instant.now().minus(91, ChronoUnit.DAYS));
+        ObjectNode exact = pull("updated_at", Instant.now().minus(90, ChronoUnit.DAYS));
+        ObjectNode fresh = pull("created_at", Instant.now().minus(1, ChronoUnit.DAYS));
+        repo.putArray("pulls").add(stale);
+        Map<String, Object> one = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) one.get("riskFlags")).contains("few_open_prs_stale"));
+        assertEquals(1, ((Number) ((Map<?, ?>) one.get("evidence")).get("openPullCount")).intValue());
+        assertEquals(overall, ((Number) one.get("overallScore")).doubleValue());
+
+        repo.putArray("pulls").add(exact);
+        assertFalse(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("few_open_prs_stale"));
+
+        repo.putArray("pulls").add(stale).add(fresh);
+        assertFalse(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("few_open_prs_stale"));
+
+        repo.putArray("pulls").add(pull("title", "undated"));
+        assertFalse(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("few_open_prs_stale"));
+
+        var many = repo.putArray("pulls");
+        for (int i = 0; i < 4; i++) {
+            many.add(stale);
+        }
+        Map<String, Object> four = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) four.get("riskFlags")).contains("few_open_prs_stale"));
+        assertEquals(4, ((Number) ((Map<?, ?>) four.get("evidence")).get("openPullCount")).intValue());
+    }
+
+    private ObjectNode pull(String field, Object value) {
+        ObjectNode node = mapper.createObjectNode();
+        if (value instanceof Instant instant) {
+            node.put(field, instant.toString());
+        } else {
+            node.put(field, String.valueOf(value));
+        }
+        return node;
+    }
+
     private static double dimensionScore(Map<String, Object> report, String id) {
         for (Object item : (List<?>) report.get("dimensions")) {
             Map<?, ?> row = (Map<?, ?>) item;

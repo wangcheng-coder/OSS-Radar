@@ -18,6 +18,10 @@ public class HealthScoreService {
     public static final long INACTIVE_FORK_AFTER_DAYS = 180;
     /** A missing release sample, or a latest release older than this many days, is not recent. */
     public static final long STALE_RELEASE_AFTER_DAYS = 365;
+    /** One to this many open pull requests can be called few. */
+    public static final int FEW_OPEN_PRS = 3;
+    /** An open pull request older than this many days is stale. Exactly this age is not. */
+    public static final long STALE_PR_AFTER_DAYS = 90;
     private static final Set<String> COPYLEFT_IDS = Set.of(
             "MPL-1.0", "MPL-1.1", "MPL-2.0",
             "EUPL-1.1", "EUPL-1.2",
@@ -83,7 +87,8 @@ public class HealthScoreService {
                 "A GPL, LGPL, or AGPL SPDX id, or a known weak-copyleft id such as MPL-2.0, adds license_copyleft. MIT, Apache-2.0, a blank id, and NOASSERTION do not.",
                 "A fetched contributor sample with nobody in it adds no_contributors. A null sample does not, and a sample of one person stays bus_factor only.",
                 "A non-blank default_branch other than main or master adds default_branch_uncommon. Comparison is case-sensitive. A missing, null, or blank field does not add the flag, and the score is unchanged.",
-                "missing_codeowners is set only when the community profile files object contains a codeowners field and that field is null. A profile without the field does not add the flag, and the score is unchanged."));
+                "missing_codeowners is set only when the community profile files object contains a codeowners field and that field is null. A profile without the field does not add the flag, and the score is unchanged.",
+                "few_open_prs_stale is set only when pulls is an array of 1 to 3 items and every item has updated_at or created_at older than 90 days. An empty array, a missing field, four or more items, an item with no date, or an item from exactly 90 days ago does not add the flag. The score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -168,6 +173,28 @@ public class HealthScoreService {
         }
         if (contributors != null && contributors.isEmpty()) {
             riskFlags.add("no_contributors");
+        }
+        JsonNode pulls = repo.get("pulls");
+        if (pulls != null && pulls.isArray()) {
+            int openPulls = 0;
+            boolean allStale = true;
+            boolean undated = false;
+            for (JsonNode pull : pulls) {
+                if (pull == null || pull.isNull() || !pull.isObject()) {
+                    continue;
+                }
+                openPulls++;
+                Long age = pullAgeDays(pull, now);
+                if (age == null) {
+                    undated = true;
+                } else if (age <= STALE_PR_AFTER_DAYS) {
+                    allStale = false;
+                }
+            }
+            evidence.put("openPullCount", openPulls);
+            if (openPulls >= 1 && openPulls <= FEW_OPEN_PRS && allStale && !undated) {
+                riskFlags.add("few_open_prs_stale");
+            }
         }
         String defaultBranch = text(repo, "default_branch");
         if (defaultBranch != null && !defaultBranch.isBlank()) {
@@ -340,6 +367,21 @@ public class HealthScoreService {
             return null;
         }
         return ChronoUnit.DAYS.between(Instant.parse(published), now);
+    }
+
+    private static Long pullAgeDays(JsonNode pull, Instant now) {
+        String updated = text(pull, "updated_at");
+        if (updated == null) {
+            updated = text(pull, "created_at");
+        }
+        if (updated == null) {
+            return null;
+        }
+        try {
+            return ChronoUnit.DAYS.between(Instant.parse(updated), now);
+        } catch (RuntimeException ex) {
+            return null;
+        }
     }
 
     private static Long daysSincePush(JsonNode repo, Instant now) {

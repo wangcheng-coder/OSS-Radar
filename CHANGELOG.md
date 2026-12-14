@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.7 — 2026-12-14
+
+### Added
+- Health reports add `few_open_prs_stale` when `pulls` is an array of 1 to 3 objects and every one has `updated_at` or `created_at` more than 90 days old. An empty array, a missing field, four or more pulls, a pull with no date, or a pull from exactly 90 days ago does not add the flag. The score is unchanged.
+
 ## 0.1.6 — 2026-12-14
 
 ### Added
