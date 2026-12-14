@@ -30,5 +30,6 @@ Each report includes: definition, inputs, formula notes, missing fields, analyze
 | `bus_factor` | the contributor sample contains exactly one person. An empty sample does not set this flag |
 | `missing_ci` | the `.github/workflows` listing was fetched and has no `.yml` or `.yaml` file |
 | `empty_topics` | the repository payload includes a `topics` array and every entry is blank or the array is empty. A payload without `topics` does not set this flag. Evidence `topicCount` is the number of non-blank names |
+| `no_recent_release` | the release sample is empty, the latest item has neither `published_at` nor `created_at`, or that date is more than 365 days before analysis. A release from exactly 365 days ago does not set this flag. Evidence `daysSinceRelease` is present only when a date was parsed |
 
 A 404 from the community profile omits the README and security-policy flags. It does not invent them. A workflows listing that was not fetched omits `missing_ci`. A 404 from that listing sets `missing_ci`. A repository payload without `topics` omits `empty_topics`.

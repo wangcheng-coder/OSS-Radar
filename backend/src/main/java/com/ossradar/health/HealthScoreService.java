@@ -14,6 +14,8 @@ public class HealthScoreService {
     public static final int OPEN_ISSUES_RISK_THRESHOLD = 100;
     /** A fork with no push, or a push older than this many days, is inactive. */
     public static final long INACTIVE_FORK_AFTER_DAYS = 180;
+    /** A missing release sample, or a latest release older than this many days, is not recent. */
+    public static final long STALE_RELEASE_AFTER_DAYS = 365;
 
     public Map<String, Object> score(JsonNode repo, List<JsonNode> releases, List<JsonNode> contributors) {
         return score(repo, releases, contributors, null);
@@ -67,7 +69,8 @@ public class HealthScoreService {
                 "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; a missing profile does not invent those flags.",
                 "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml.",
                 "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points.",
-                "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag."));
+                "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag.",
+                "An empty release sample, a release with no published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -133,6 +136,13 @@ public class HealthScoreService {
         }
         if (topicsPresent(repo) && topicCount(repo) == 0) {
             riskFlags.add("empty_topics");
+        }
+        Long daysSinceRelease = daysSinceRelease(releases, now);
+        if (daysSinceRelease != null) {
+            evidence.put("daysSinceRelease", daysSinceRelease);
+        }
+        if (daysSinceRelease == null || daysSinceRelease > STALE_RELEASE_AFTER_DAYS) {
+            riskFlags.add("no_recent_release");
         }
         result.put("riskFlags", riskFlags);
         result.put("kind", Map.of(
@@ -270,6 +280,20 @@ public class HealthScoreService {
             }
         }
         return count;
+    }
+
+    private static Long daysSinceRelease(List<JsonNode> releases, Instant now) {
+        if (releases == null || releases.isEmpty()) {
+            return null;
+        }
+        String published = text(releases.get(0), "published_at");
+        if (published == null) {
+            published = text(releases.get(0), "created_at");
+        }
+        if (published == null) {
+            return null;
+        }
+        return ChronoUnit.DAYS.between(Instant.parse(published), now);
     }
 
     private static Long daysSincePush(JsonNode repo, Instant now) {

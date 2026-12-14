@@ -243,6 +243,38 @@ class HealthScoreServiceTest {
         assertEquals(1, ((Number) ((Map<?, ?>) named.get("evidence")).get("topicCount")).intValue());
     }
 
+    @Test
+    void flagsAReleaseSampleThatIsMissingOrOlderThan365Days() {
+        ObjectNode repo = baseRepo();
+        ObjectNode recent = mapper.createObjectNode();
+        recent.put("published_at", Instant.now().minus(10, ChronoUnit.DAYS).toString());
+        Map<String, Object> fresh = service.score(repo, List.of(recent), List.of());
+        assertFalse(((List<?>) fresh.get("riskFlags")).contains("no_recent_release"));
+        assertEquals(10L, ((Number) ((Map<?, ?>) fresh.get("evidence")).get("daysSinceRelease")).longValue());
+
+        ObjectNode boundaryRelease = mapper.createObjectNode();
+        boundaryRelease.put("published_at", Instant.now().minus(HealthScoreService.STALE_RELEASE_AFTER_DAYS, ChronoUnit.DAYS).toString());
+        Map<String, Object> boundary = service.score(repo, List.of(boundaryRelease), List.of());
+        assertFalse(((List<?>) boundary.get("riskFlags")).contains("no_recent_release"));
+
+        ObjectNode old = mapper.createObjectNode();
+        old.put("created_at", Instant.now().minus(HealthScoreService.STALE_RELEASE_AFTER_DAYS + 1, ChronoUnit.DAYS).toString());
+        Map<String, Object> stale = service.score(repo, List.of(old), List.of());
+        assertTrue(((List<?>) stale.get("riskFlags")).contains("no_recent_release"));
+        assertEquals(366L, ((Number) ((Map<?, ?>) stale.get("evidence")).get("daysSinceRelease")).longValue());
+
+        Map<String, Object> empty = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) empty.get("riskFlags")).contains("no_recent_release"));
+        assertFalse(((Map<?, ?>) empty.get("evidence")).containsKey("daysSinceRelease"));
+        assertTrue(((List<?>) empty.get("missingData")).contains("releases"));
+
+        ObjectNode undated = mapper.createObjectNode();
+        undated.put("name", "draft");
+        Map<String, Object> noDate = service.score(repo, List.of(undated), List.of());
+        assertTrue(((List<?>) noDate.get("riskFlags")).contains("no_recent_release"));
+        assertFalse(((Map<?, ?>) noDate.get("evidence")).containsKey("daysSinceRelease"));
+    }
+
     private ObjectNode baseRepo() {
         ObjectNode repo = mapper.createObjectNode();
         repo.put("full_name", "acme/risk");
