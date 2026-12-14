@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3 — 2026-12-14
+
+### Added
+- Health reports add `license_copyleft` for SPDX ids that start with `GPL-`, `LGPL-`, or `AGPL-`, and for known weak-copyleft ids such as `MPL-2.0`, `EUPL-1.2`, `EPL-2.0`, `CDDL-1.0`, `OSL-3.0`, and `CPL-1.0`. Comparison ignores case. MIT, Apache-2.0, a blank id, and `NOASSERTION` do not add this flag, and the documentation score is unchanged.
+
 ## 0.1.2 — 2026-12-14
 
 ### Added

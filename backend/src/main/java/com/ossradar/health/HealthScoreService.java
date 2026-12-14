@@ -6,7 +6,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 public class HealthScoreService {
     public static final String MODEL_VERSION = "health-v1";
@@ -16,6 +18,13 @@ public class HealthScoreService {
     public static final long INACTIVE_FORK_AFTER_DAYS = 180;
     /** A missing release sample, or a latest release older than this many days, is not recent. */
     public static final long STALE_RELEASE_AFTER_DAYS = 365;
+    private static final Set<String> COPYLEFT_IDS = Set.of(
+            "MPL-1.0", "MPL-1.1", "MPL-2.0",
+            "EUPL-1.1", "EUPL-1.2",
+            "OSL-1.0", "OSL-2.0", "OSL-2.1", "OSL-3.0",
+            "CDDL-1.0", "CDDL-1.1",
+            "EPL-1.0", "EPL-2.0",
+            "CPL-1.0");
 
     public Map<String, Object> score(JsonNode repo, List<JsonNode> releases, List<JsonNode> contributors) {
         return score(repo, releases, contributors, null);
@@ -70,7 +79,8 @@ public class HealthScoreService {
                 "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml.",
                 "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points.",
                 "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag.",
-                "An empty release sample, a release with no published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not."));
+                "An empty release sample, a release with no published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not.",
+                "A GPL, LGPL, or AGPL SPDX id, or a known weak-copyleft id such as MPL-2.0, adds license_copyleft. MIT, Apache-2.0, a blank id, and NOASSERTION do not."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -143,6 +153,9 @@ public class HealthScoreService {
         }
         if (daysSinceRelease == null || daysSinceRelease > STALE_RELEASE_AFTER_DAYS) {
             riskFlags.add("no_recent_release");
+        }
+        if (copyleftLicense(licenseSpdx)) {
+            riskFlags.add("license_copyleft");
         }
         result.put("riskFlags", riskFlags);
         result.put("kind", Map.of(
@@ -280,6 +293,20 @@ public class HealthScoreService {
             }
         }
         return count;
+    }
+
+    private static boolean copyleftLicense(String spdx) {
+        if (spdx == null || spdx.isBlank()) {
+            return false;
+        }
+        String id = spdx.trim().toUpperCase(Locale.ROOT);
+        if ("NOASSERTION".equals(id)) {
+            return false;
+        }
+        if (id.startsWith("GPL-") || id.startsWith("LGPL-") || id.startsWith("AGPL-")) {
+            return true;
+        }
+        return COPYLEFT_IDS.contains(id);
     }
 
     private static Long daysSinceRelease(List<JsonNode> releases, Instant now) {

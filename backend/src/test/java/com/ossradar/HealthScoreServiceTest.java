@@ -275,6 +275,39 @@ class HealthScoreServiceTest {
         assertFalse(((Map<?, ?>) noDate.get("evidence")).containsKey("daysSinceRelease"));
     }
 
+    @Test
+    void flagsCopyleftSpdxIdsWithoutTreatingPermissiveOrUnknownAsCopyleft() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> mit = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) mit.get("riskFlags")).contains("license_copyleft"));
+
+        repo.putObject("license").put("spdx_id", "Apache-2.0");
+        assertFalse(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("license_copyleft"));
+
+        repo.putObject("license").put("spdx_id", "GPL-3.0-only");
+        Map<String, Object> gpl = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) gpl.get("riskFlags")).contains("license_copyleft"));
+        assertFalse(((List<?>) gpl.get("riskFlags")).contains("missing_license"));
+        assertFalse(((List<?>) gpl.get("riskFlags")).contains("license_spdx_unknown"));
+
+        repo.putObject("license").put("spdx_id", "lgpl-2.1-or-later");
+        assertTrue(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("license_copyleft"));
+        repo.putObject("license").put("spdx_id", "AGPL-3.0-only");
+        assertTrue(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("license_copyleft"));
+        repo.putObject("license").put("spdx_id", "MPL-2.0");
+        assertTrue(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("license_copyleft"));
+
+        repo.putObject("license").put("spdx_id", "NOASSERTION");
+        Map<String, Object> unknown = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) unknown.get("riskFlags")).contains("license_copyleft"));
+        assertTrue(((List<?>) unknown.get("riskFlags")).contains("license_spdx_unknown"));
+
+        repo.remove("license");
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) missing.get("riskFlags")).contains("license_copyleft"));
+        assertTrue(((List<?>) missing.get("riskFlags")).contains("missing_license"));
+    }
+
     private ObjectNode baseRepo() {
         ObjectNode repo = mapper.createObjectNode();
         repo.put("full_name", "acme/risk");
