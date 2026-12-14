@@ -82,7 +82,8 @@ public class HealthScoreService {
                 "An empty release sample, a release with no published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not.",
                 "A GPL, LGPL, or AGPL SPDX id, or a known weak-copyleft id such as MPL-2.0, adds license_copyleft. MIT, Apache-2.0, a blank id, and NOASSERTION do not.",
                 "A fetched contributor sample with nobody in it adds no_contributors. A null sample does not, and a sample of one person stays bus_factor only.",
-                "A non-blank default_branch other than main or master adds default_branch_uncommon. Comparison is case-sensitive. A missing, null, or blank field does not add the flag, and the score is unchanged."));
+                "A non-blank default_branch other than main or master adds default_branch_uncommon. Comparison is case-sensitive. A missing, null, or blank field does not add the flag, and the score is unchanged.",
+                "missing_codeowners is set only when the community profile files object contains a codeowners field and that field is null. A profile without the field does not add the flag, and the score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -104,6 +105,9 @@ public class HealthScoreService {
         if (communityFetched(communityProfile)) {
             evidence.put("readmePresent", filePresent(communityProfile, "readme"));
             evidence.put("securityPolicyPresent", filePresent(communityProfile, "security"));
+            if (communityProfile.path("files").has("codeowners")) {
+                evidence.put("codeownersPresent", filePresent(communityProfile, "codeowners"));
+            }
         }
         String licenseSpdx = text(repo.path("license"), "spdx_id");
         evidence.put("licenseSpdx", licenseSpdx);
@@ -129,6 +133,9 @@ public class HealthScoreService {
             }
             if (!filePresent(communityProfile, "security")) {
                 riskFlags.add("missing_security_policy");
+            }
+            if (communityProfile.path("files").has("codeowners") && !filePresent(communityProfile, "codeowners")) {
+                riskFlags.add("missing_codeowners");
             }
         }
         int openIssues = repo.path("open_issues_count").asInt(-1);

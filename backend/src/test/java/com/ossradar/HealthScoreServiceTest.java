@@ -370,6 +370,39 @@ class HealthScoreServiceTest {
         assertFalse(((Map<?, ?>) absent.get("evidence")).containsKey("defaultBranch"));
     }
 
+    @Test
+    void flagsMissingCodeownersOnlyWhenThePayloadFieldIsPresent() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> noProfile = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) noProfile.get("riskFlags")).contains("missing_codeowners"));
+        double overall = ((Number) noProfile.get("overallScore")).doubleValue();
+
+        ObjectNode omitted = mapper.createObjectNode();
+        omitted.putObject("files").putNull("readme");
+        Map<String, Object> withoutField = service.score(repo, List.of(), List.of(), omitted);
+        assertFalse(((List<?>) withoutField.get("riskFlags")).contains("missing_codeowners"));
+        assertFalse(((Map<?, ?>) withoutField.get("evidence")).containsKey("codeownersPresent"));
+
+        ObjectNode missing = mapper.createObjectNode();
+        ObjectNode missingFiles = missing.putObject("files");
+        missingFiles.putNull("readme");
+        missingFiles.putNull("codeowners");
+        Map<String, Object> flagged = service.score(repo, List.of(), List.of(), missing);
+        assertTrue(((List<?>) flagged.get("riskFlags")).contains("missing_codeowners"));
+        assertEquals(false, ((Map<?, ?>) flagged.get("evidence")).get("codeownersPresent"));
+        assertEquals(((Number) withoutField.get("overallScore")).doubleValue(), ((Number) flagged.get("overallScore")).doubleValue());
+
+        ObjectNode present = mapper.createObjectNode();
+        ObjectNode presentFiles = present.putObject("files");
+        presentFiles.putNull("readme");
+        presentFiles.putObject("codeowners").put("html_url", "https://github.com/acme/risk/blob/main/CODEOWNERS");
+        Map<String, Object> found = service.score(repo, List.of(), List.of(), present);
+        assertFalse(((List<?>) found.get("riskFlags")).contains("missing_codeowners"));
+        assertEquals(true, ((Map<?, ?>) found.get("evidence")).get("codeownersPresent"));
+        assertEquals(((Number) flagged.get("overallScore")).doubleValue(), ((Number) found.get("overallScore")).doubleValue());
+        assertEquals(overall, ((Number) noProfile.get("overallScore")).doubleValue());
+    }
+
     private static double dimensionScore(Map<String, Object> report, String id) {
         for (Object item : (List<?>) report.get("dimensions")) {
             Map<?, ?> row = (Map<?, ?>) item;

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6 — 2026-12-14
+
+### Added
+- Health reports add `missing_codeowners` only when the community profile `files` object contains `codeowners` and that value is null. A profile that omits the field does not add the flag. The score is unchanged.
+
 ## 0.1.5 — 2026-12-14
 
 ### Added
