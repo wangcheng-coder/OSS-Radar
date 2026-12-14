@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.9 — 2026-12-14
+
+### Added
+- Health reports add `homepage_missing` when `homepage` is missing, null, or blank. A non-blank homepage does not add the flag. Evidence records `homepage` only for a non-blank value. The score is unchanged.
+
 ## 0.1.8 — 2026-12-14
 
 ### Added

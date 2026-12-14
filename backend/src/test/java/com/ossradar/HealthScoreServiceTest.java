@@ -469,6 +469,30 @@ class HealthScoreServiceTest {
         assertTrue(docs > dimensionScore(gone, "documentation_ci"));
     }
 
+    @Test
+    void flagsAMissingHomepageWithoutChangingTheScore() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) missing.get("riskFlags")).contains("homepage_missing"));
+        assertFalse(((Map<?, ?>) missing.get("evidence")).containsKey("homepage"));
+        double overall = ((Number) missing.get("overallScore")).doubleValue();
+
+        repo.put("homepage", " ");
+        Map<String, Object> blank = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) blank.get("riskFlags")).contains("homepage_missing"));
+        assertEquals(overall, ((Number) blank.get("overallScore")).doubleValue());
+
+        repo.putNull("homepage");
+        assertTrue(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("homepage_missing"));
+
+        repo.put("homepage", "https://example.com");
+        Map<String, Object> found = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) found.get("riskFlags")).contains("homepage_missing"));
+        assertEquals("https://example.com", ((Map<?, ?>) found.get("evidence")).get("homepage"));
+        assertEquals(overall, ((Number) found.get("overallScore")).doubleValue());
+        assertEquals(dimensionScore(missing, "documentation_ci"), dimensionScore(found, "documentation_ci"));
+    }
+
     private ObjectNode pull(String field, Object value) {
         ObjectNode node = mapper.createObjectNode();
         if (value instanceof Instant instant) {

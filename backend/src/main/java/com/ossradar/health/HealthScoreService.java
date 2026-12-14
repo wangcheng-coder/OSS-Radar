@@ -89,7 +89,8 @@ public class HealthScoreService {
                 "A non-blank default_branch other than main or master adds default_branch_uncommon. Comparison is case-sensitive. A missing, null, or blank field does not add the flag, and the score is unchanged.",
                 "missing_codeowners is set only when the community profile files object contains a codeowners field and that field is null. A profile without the field does not add the flag, and the score is unchanged.",
                 "few_open_prs_stale is set only when pulls is an array of 1 to 3 items and every item has updated_at or created_at older than 90 days. An empty array, a missing field, four or more items, an item with no date, or an item from exactly 90 days ago does not add the flag. The score is unchanged.",
-                "A null, missing, or blank description adds description_empty. A non-blank description does not. The documentation score already omits description points in that case and is not changed again."));
+                "A null, missing, or blank description adds description_empty. A non-blank description does not. The documentation score already omits description points in that case and is not changed again.",
+                "A missing, null, or blank homepage adds homepage_missing. A non-blank homepage does not, and the score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -196,6 +197,12 @@ public class HealthScoreService {
             if (openPulls >= 1 && openPulls <= FEW_OPEN_PRS && allStale && !undated) {
                 riskFlags.add("few_open_prs_stale");
             }
+        }
+        String homepage = text(repo, "homepage");
+        if (homepage != null && !homepage.isBlank()) {
+            evidence.put("homepage", homepage);
+        } else {
+            riskFlags.add("homepage_missing");
         }
         String description = text(repo, "description");
         boolean descriptionPresent = description != null && !description.isBlank();
