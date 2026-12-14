@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.11 — 2026-12-14
+
+### Added
+- Health reports add `issues_disabled` only when `has_issues` is the boolean false. A missing field, null, a non-boolean value, and true do not add the flag. Evidence records `issuesEnabled` only for a boolean. The score is unchanged.
+
 ## 0.1.10 — 2026-12-14
 
 ### Added
