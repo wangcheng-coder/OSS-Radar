@@ -12,6 +12,11 @@ public class HealthScoreService {
     public static final String MODEL_VERSION = "health-v1";
 
     public Map<String, Object> score(JsonNode repo, List<JsonNode> releases, List<JsonNode> contributors) {
+        return score(repo, releases, contributors, null);
+    }
+
+    public Map<String, Object> score(
+            JsonNode repo, List<JsonNode> releases, List<JsonNode> contributors, JsonNode communityProfile) {
         List<String> missing = new ArrayList<>();
         Instant now = Instant.now();
 
@@ -28,7 +33,7 @@ public class HealthScoreService {
         }
         Dimension release = scoreRelease(releases, now, missing);
         Dimension community = scoreCommunity(repo, contributors, missing);
-        Dimension docsCi = scoreDocsCi(repo, missing);
+        Dimension docsCi = scoreDocsCi(repo, communityProfile, missing);
 
         double overall = maintenance.score() * 0.35
                 + release.score() * 0.25
@@ -45,17 +50,27 @@ public class HealthScoreService {
                 "Popularity is a weak signal and never dominates health.",
                 "Contributor lists may be truncated by GitHub API pagination.",
                 "Documentation/CI signals are heuristic without cloning the repository.",
-                "An archived repository caps the maintenance score at 15."));
-        result.put("evidence", Map.of(
-                "fullName", text(repo, "full_name"),
-                "pushedAt", text(repo, "pushed_at"),
-                "openIssues", repo.path("open_issues_count").asInt(-1),
-                "stars", repo.path("stargazers_count").asInt(-1),
-                "forks", repo.path("forks_count").asInt(-1),
-                "releaseCountSample", releases.size(),
-                "contributorCountSample", contributors.size(),
-                "htmlUrl", text(repo, "html_url"),
-                "archived", archived));
+                "An archived repository caps the maintenance score at 15.",
+                "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; a missing profile does not invent those flags."));
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("fullName", text(repo, "full_name"));
+        evidence.put("pushedAt", text(repo, "pushed_at"));
+        evidence.put("openIssues", repo.path("open_issues_count").asInt(-1));
+        evidence.put("stars", repo.path("stargazers_count").asInt(-1));
+        evidence.put("forks", repo.path("forks_count").asInt(-1));
+        evidence.put("releaseCountSample", releases.size());
+        evidence.put("contributorCountSample", contributors.size());
+        evidence.put("htmlUrl", text(repo, "html_url"));
+        evidence.put("archived", archived);
+        Long daysSincePush = daysSincePush(repo, now);
+        if (daysSincePush != null) {
+            evidence.put("daysSincePush", daysSincePush);
+        }
+        if (communityFetched(communityProfile)) {
+            evidence.put("readmePresent", filePresent(communityProfile, "readme"));
+            evidence.put("securityPolicyPresent", filePresent(communityProfile, "security"));
+        }
+        result.put("evidence", evidence);
         List<String> riskFlags = new ArrayList<>();
         if (archived) {
             riskFlags.add("archived");
@@ -63,6 +78,17 @@ public class HealthScoreService {
         String license = text(repo.path("license"), "spdx_id");
         if (license == null || license.isBlank() || "NOASSERTION".equals(license)) {
             riskFlags.add("missing_license");
+        }
+        if (daysSincePush != null && daysSincePush > 365) {
+            riskFlags.add("stale_commit");
+        }
+        if (communityFetched(communityProfile)) {
+            if (!filePresent(communityProfile, "readme")) {
+                riskFlags.add("missing_readme");
+            }
+            if (!filePresent(communityProfile, "security")) {
+                riskFlags.add("missing_security_policy");
+            }
         }
         result.put("riskFlags", riskFlags);
         result.put("kind", Map.of(
@@ -131,7 +157,7 @@ public class HealthScoreService {
                 List.of("stars=" + stars, "forks=" + forks, "contributorSample=" + contrib));
     }
 
-    private Dimension scoreDocsCi(JsonNode repo, List<String> missing) {
+    private Dimension scoreDocsCi(JsonNode repo, JsonNode community, List<String> missing) {
         boolean hasWiki = repo.path("has_wiki").asBoolean(false);
         boolean hasPages = repo.path("has_pages").asBoolean(false);
         boolean hasIssues = repo.path("has_issues").asBoolean(false);
@@ -163,12 +189,43 @@ public class HealthScoreService {
         } else {
             missing.add("license");
         }
+        if (communityFetched(community)) {
+            if (filePresent(community, "readme")) {
+                score += 10;
+                evidence.add("readme");
+            } else {
+                evidence.add("readme_absent");
+            }
+            if (filePresent(community, "security")) {
+                score += 5;
+                evidence.add("security_policy");
+            } else {
+                evidence.add("security_policy_absent");
+            }
+        }
         return Dimension.of(
                 "documentation_ci",
                 Math.min(100, score),
                 "Lightweight documentation and project hygiene signals available from the GitHub repo API",
-                "heuristic points for description/issues/wiki/pages/license (no clone)",
+                "heuristic points for description/issues/wiki/pages/license; README +10 and SECURITY.md +5 when the community profile is present",
                 evidence);
+    }
+
+    private static Long daysSincePush(JsonNode repo, Instant now) {
+        String pushed = text(repo, "pushed_at");
+        if (pushed == null) {
+            return null;
+        }
+        return ChronoUnit.DAYS.between(Instant.parse(pushed), now);
+    }
+
+    private static boolean communityFetched(JsonNode community) {
+        return community != null && !community.isNull() && !community.isMissingNode();
+    }
+
+    private static boolean filePresent(JsonNode community, String key) {
+        JsonNode file = community.path("files").path(key);
+        return !file.isMissingNode() && !file.isNull();
     }
 
     private static String text(JsonNode node, String field) {

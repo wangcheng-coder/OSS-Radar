@@ -1,6 +1,7 @@
 package com.ossradar;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -66,5 +67,67 @@ class HealthScoreServiceTest {
         assertEquals(true, ((Map<?, ?>) score.get("evidence")).get("archived"));
         assertTrue(((List<?>) score.get("riskFlags")).contains("archived"));
         assertTrue(((List<?>) score.get("riskFlags")).contains("missing_license"));
+        assertFalse(((List<?>) score.get("riskFlags")).contains("stale_commit"));
+    }
+
+    @Test
+    void flagsPushOlderThan365Days() {
+        ObjectNode repo = mapper.createObjectNode();
+        repo.put("full_name", "acme/stale");
+        repo.put("html_url", "https://github.com/acme/stale");
+        repo.put("pushed_at", Instant.now().minus(366, ChronoUnit.DAYS).toString());
+        repo.put("open_issues_count", 0);
+        repo.put("stargazers_count", 1);
+        repo.put("forks_count", 0);
+        repo.put("description", "Quiet");
+        repo.putObject("license").put("spdx_id", "MIT");
+
+        Map<String, Object> stale = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) stale.get("riskFlags")).contains("stale_commit"));
+        assertFalse(((List<?>) stale.get("riskFlags")).contains("missing_readme"));
+        assertEquals(366L, ((Number) ((Map<?, ?>) stale.get("evidence")).get("daysSincePush")).longValue());
+
+        repo.put("pushed_at", Instant.now().minus(365, ChronoUnit.DAYS).toString());
+        Map<String, Object> boundary = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) boundary.get("riskFlags")).contains("stale_commit"));
+    }
+
+    @Test
+    void communityProfileDetectsReadmeAndSecurityPolicy() {
+        ObjectNode repo = mapper.createObjectNode();
+        repo.put("full_name", "acme/docs");
+        repo.put("html_url", "https://github.com/acme/docs");
+        repo.put("pushed_at", Instant.now().minus(2, ChronoUnit.DAYS).toString());
+        repo.put("open_issues_count", 0);
+        repo.put("stargazers_count", 3);
+        repo.put("forks_count", 1);
+        repo.put("description", "Docs");
+        repo.putObject("license").put("spdx_id", "Apache-2.0");
+
+        ObjectNode missingFiles = mapper.createObjectNode();
+        ObjectNode files = missingFiles.putObject("files");
+        files.putNull("readme");
+        files.putNull("security");
+        Map<String, Object> absent = service.score(repo, List.of(), List.of(), missingFiles);
+        assertTrue(((List<?>) absent.get("riskFlags")).contains("missing_readme"));
+        assertTrue(((List<?>) absent.get("riskFlags")).contains("missing_security_policy"));
+        assertEquals(false, ((Map<?, ?>) absent.get("evidence")).get("readmePresent"));
+        assertEquals(false, ((Map<?, ?>) absent.get("evidence")).get("securityPolicyPresent"));
+
+        ObjectNode present = mapper.createObjectNode();
+        ObjectNode presentFiles = present.putObject("files");
+        presentFiles.putObject("readme").put("html_url", "https://github.com/acme/docs/blob/main/README.md");
+        presentFiles.putObject("security").put("html_url", "https://github.com/acme/docs/blob/main/SECURITY.md");
+        Map<String, Object> found = service.score(repo, List.of(), List.of(), present);
+        assertFalse(((List<?>) found.get("riskFlags")).contains("missing_readme"));
+        assertFalse(((List<?>) found.get("riskFlags")).contains("missing_security_policy"));
+        assertEquals(true, ((Map<?, ?>) found.get("evidence")).get("securityPolicyPresent"));
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> dimensions = (List<Map<String, Object>>) found.get("dimensions");
+        double withFiles = ((Number) dimensions.get(3).get("score")).doubleValue();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> absentDimensions = (List<Map<String, Object>>) absent.get("dimensions");
+        double withoutFiles = ((Number) absentDimensions.get(3).get("score")).doubleValue();
+        assertEquals(15.0, withFiles - withoutFiles);
     }
 }

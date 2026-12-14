@@ -99,6 +99,9 @@ export default function App() {
             <p className="muted">
               overall {health.overallScore} · model {health.modelVersion} · {health.analyzedAt}
             </p>
+            {Array.isArray(health.riskFlags) && health.riskFlags.length > 0 && (
+              <p className="muted">{t("riskFlags")}: {health.riskFlags.join(", ")}</p>
+            )}
             <div style={{ width: "100%", height: 260 }}>
               <ResponsiveContainer>
                 <BarChart data={chartData}>

@@ -56,6 +56,17 @@ public class GitHubClient {
         return arrayOrEmpty(get(apiBase + "/repos/" + owner + "/" + repo + "/contributors?per_page=30"));
     }
 
+    public JsonNode getCommunityProfile(String owner, String repo) {
+        try {
+            return get(apiBase + "/repos/" + owner + "/" + repo + "/community/profile");
+        } catch (ResponseStatusException ex) {
+            if (ex.getStatusCode().value() == 404) {
+                return null;
+            }
+            throw ex;
+        }
+    }
+
     private static List<JsonNode> arrayOrEmpty(JsonNode arr) {
         List<JsonNode> list = new ArrayList<>();
         if (arr != null && arr.isArray()) {
