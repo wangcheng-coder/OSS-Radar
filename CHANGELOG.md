@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.13 — 2026-12-14
+
+### Added
+- Health reports add `wiki_enabled` only when `has_wiki` is the boolean true. A missing field, null, a non-boolean value, and false do not add the flag. Evidence records `wikiEnabled` only for a boolean. The documentation score already includes wiki points and is not changed again.
+
 ## 0.1.12 — 2026-12-14
 
 ### Added

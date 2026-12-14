@@ -599,6 +599,39 @@ class HealthScoreServiceTest {
         assertEquals(overall, ((Number) nil.get("overallScore")).doubleValue());
     }
 
+    @Test
+    void flagsAnEnabledWikiWithoutChangingTheScoreAgain() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) missing.get("riskFlags")).contains("wiki_enabled"));
+        assertFalse(((Map<?, ?>) missing.get("evidence")).containsKey("wikiEnabled"));
+        double overall = ((Number) missing.get("overallScore")).doubleValue();
+
+        repo.put("has_wiki", false);
+        Map<String, Object> disabled = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) disabled.get("riskFlags")).contains("wiki_enabled"));
+        assertEquals(false, ((Map<?, ?>) disabled.get("evidence")).get("wikiEnabled"));
+        assertEquals(overall, ((Number) disabled.get("overallScore")).doubleValue());
+        assertEquals(dimensionScore(missing, "documentation_ci"), dimensionScore(disabled, "documentation_ci"));
+
+        repo.put("has_wiki", true);
+        Map<String, Object> enabled = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) enabled.get("riskFlags")).contains("wiki_enabled"));
+        assertEquals(true, ((Map<?, ?>) enabled.get("evidence")).get("wikiEnabled"));
+        assertTrue(dimensionScore(enabled, "documentation_ci") > dimensionScore(disabled, "documentation_ci"));
+
+        repo.put("has_wiki", "true");
+        Map<String, Object> text = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) text.get("riskFlags")).contains("wiki_enabled"));
+        assertFalse(((Map<?, ?>) text.get("evidence")).containsKey("wikiEnabled"));
+        assertEquals(overall, ((Number) text.get("overallScore")).doubleValue());
+
+        repo.putNull("has_wiki");
+        Map<String, Object> nil = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) nil.get("riskFlags")).contains("wiki_enabled"));
+        assertEquals(overall, ((Number) nil.get("overallScore")).doubleValue());
+    }
+
     private ObjectNode pull(String field, Object value) {
         ObjectNode node = mapper.createObjectNode();
         if (value instanceof Instant instant) {

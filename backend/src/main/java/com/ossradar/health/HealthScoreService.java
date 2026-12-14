@@ -93,7 +93,8 @@ public class HealthScoreService {
                 "A missing, null, or blank homepage adds homepage_missing. A non-blank homepage does not, and the score is unchanged.",
                 "mirror_or_fork_of_fork is set when mirror_url is non-blank, or when fork is true and both parent.full_name and source.full_name are non-blank and different. A normal fork, a missing parent or source, and a blank mirror_url do not add the flag. The score is unchanged.",
                 "issues_disabled is set only when has_issues is the boolean false. A missing field, null, a non-boolean value, and true do not add the flag. The score is unchanged.",
-                "license_file_missing is set only when the community profile files object contains a license field and that field is null. A profile without the field does not add the flag, and the score is unchanged."));
+                "license_file_missing is set only when the community profile files object contains a license field and that field is null. A profile without the field does not add the flag, and the score is unchanged.",
+                "wiki_enabled is set only when has_wiki is the boolean true. A missing field, null, a non-boolean value, and false do not add the flag. The documentation score already includes wiki points and is not changed again."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -246,6 +247,13 @@ public class HealthScoreService {
             evidence.put("issuesEnabled", issuesNode.booleanValue());
             if (!issuesNode.booleanValue()) {
                 riskFlags.add("issues_disabled");
+            }
+        }
+        JsonNode wikiNode = repo.get("has_wiki");
+        if (wikiNode != null && wikiNode.isBoolean()) {
+            evidence.put("wikiEnabled", wikiNode.booleanValue());
+            if (wikiNode.booleanValue()) {
+                riskFlags.add("wiki_enabled");
             }
         }
         String defaultBranch = text(repo, "default_branch");
