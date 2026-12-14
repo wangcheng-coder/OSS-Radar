@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 — 2026-12-14
+
+### Added
+- Health reports add `no_contributors` when the contributor sample was fetched and is empty. A null sample does not add the flag. A sample of one person stays `bus_factor` and does not also add `no_contributors`.
+
 ## 0.1.3 — 2026-12-14
 
 ### Added

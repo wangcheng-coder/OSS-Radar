@@ -80,7 +80,8 @@ public class HealthScoreService {
                 "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points.",
                 "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag.",
                 "An empty release sample, a release with no published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not.",
-                "A GPL, LGPL, or AGPL SPDX id, or a known weak-copyleft id such as MPL-2.0, adds license_copyleft. MIT, Apache-2.0, a blank id, and NOASSERTION do not."));
+                "A GPL, LGPL, or AGPL SPDX id, or a known weak-copyleft id such as MPL-2.0, adds license_copyleft. MIT, Apache-2.0, a blank id, and NOASSERTION do not.",
+                "A fetched contributor sample with nobody in it adds no_contributors. A null sample does not, and a sample of one person stays bus_factor only."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -156,6 +157,9 @@ public class HealthScoreService {
         }
         if (copyleftLicense(licenseSpdx)) {
             riskFlags.add("license_copyleft");
+        }
+        if (contributors != null && contributors.isEmpty()) {
+            riskFlags.add("no_contributors");
         }
         result.put("riskFlags", riskFlags);
         result.put("kind", Map.of(

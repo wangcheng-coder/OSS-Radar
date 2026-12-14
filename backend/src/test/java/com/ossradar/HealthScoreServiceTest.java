@@ -308,6 +308,28 @@ class HealthScoreServiceTest {
         assertTrue(((List<?>) missing.get("riskFlags")).contains("missing_license"));
     }
 
+    @Test
+    void flagsAnEmptyContributorSampleWithoutInventingOneForAMissingList() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> empty = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) empty.get("riskFlags")).contains("no_contributors"));
+        assertFalse(((List<?>) empty.get("riskFlags")).contains("bus_factor"));
+        assertEquals(0, ((Number) ((Map<?, ?>) empty.get("evidence")).get("contributorCountSample")).intValue());
+
+        Map<String, Object> unknown = service.score(repo, List.of(), null);
+        assertFalse(((List<?>) unknown.get("riskFlags")).contains("no_contributors"));
+        assertFalse(((List<?>) unknown.get("riskFlags")).contains("bus_factor"));
+
+        ObjectNode person = mapper.createObjectNode().put("login", "solo");
+        Map<String, Object> one = service.score(repo, List.of(), List.of(person));
+        assertFalse(((List<?>) one.get("riskFlags")).contains("no_contributors"));
+        assertTrue(((List<?>) one.get("riskFlags")).contains("bus_factor"));
+
+        Map<String, Object> two = service.score(repo, List.of(), List.of(person, person));
+        assertFalse(((List<?>) two.get("riskFlags")).contains("no_contributors"));
+        assertFalse(((List<?>) two.get("riskFlags")).contains("bus_factor"));
+    }
+
     private ObjectNode baseRepo() {
         ObjectNode repo = mapper.createObjectNode();
         repo.put("full_name", "acme/risk");
