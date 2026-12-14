@@ -9,7 +9,7 @@ Scores are 0–100 per dimension and a weighted overall score. Missing data lowe
 | Maintenance | 0.35 | pushed_at freshness, open issues ratio |
 | Release consistency | 0.25 | release count, days since latest release |
 | Community | 0.20 | stars/forks as weak signals, contributor count |
-| Documentation & CI | 0.20 | description, issues, wiki, pages, license; README (+10) and SECURITY.md (+5) when the GitHub community profile is available |
+| Documentation & CI | 0.20 | description, issues, wiki, pages, a mapped SPDX id (+10; `NOASSERTION` adds none); README (+10) and SECURITY.md (+5) when the GitHub community profile is available |
 
 Popularity alone is never treated as health.
 
@@ -20,7 +20,8 @@ Each report includes: definition, inputs, formula notes, missing fields, analyze
 | Flag | When |
 |------|------|
 | `archived` | `archived=true` (maintenance score also capped at 15) |
-| `missing_license` | no SPDX id, or `NOASSERTION` |
+| `missing_license` | no license object, or the SPDX id is null or blank |
+| `license_spdx_unknown` | SPDX id is `NOASSERTION` (GitHub saw a license it could not map). This does not also set `missing_license` |
 | `stale_commit` | `pushed_at` is more than 365 days before analysis |
 | `missing_readme` | community profile `files.readme` is null |
 | `missing_security_policy` | community profile `files.security` is null |

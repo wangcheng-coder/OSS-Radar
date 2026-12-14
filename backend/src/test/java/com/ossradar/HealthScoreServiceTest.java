@@ -46,6 +46,46 @@ class HealthScoreServiceTest {
         assertTrue(score.containsKey("dimensions"));
         assertEquals(false, ((Map<?, ?>) score.get("evidence")).get("archived"));
         assertTrue(!((List<?>) score.get("riskFlags")).contains("missing_license"));
+        assertFalse(((List<?>) score.get("riskFlags")).contains("license_spdx_unknown"));
+        assertEquals("Apache-2.0", ((Map<?, ?>) score.get("evidence")).get("licenseSpdx"));
+    }
+
+    @Test
+    void splitsUnmappedSpdxFromAMissingLicense() {
+        ObjectNode missing = baseRepo();
+        missing.remove("license");
+        Map<String, Object> noLicense = service.score(missing, List.of(), List.of());
+        assertTrue(((List<?>) noLicense.get("riskFlags")).contains("missing_license"));
+        assertFalse(((List<?>) noLicense.get("riskFlags")).contains("license_spdx_unknown"));
+        assertEquals(null, ((Map<?, ?>) noLicense.get("evidence")).get("licenseSpdx"));
+
+        ObjectNode blank = baseRepo();
+        blank.putObject("license").put("spdx_id", "  ");
+        Map<String, Object> blankId = service.score(blank, List.of(), List.of());
+        assertTrue(((List<?>) blankId.get("riskFlags")).contains("missing_license"));
+        assertFalse(((List<?>) blankId.get("riskFlags")).contains("license_spdx_unknown"));
+
+        ObjectNode unknown = baseRepo();
+        unknown.putObject("license").put("spdx_id", "NOASSERTION");
+        Map<String, Object> unmapped = service.score(unknown, List.of(), List.of());
+        assertTrue(((List<?>) unmapped.get("riskFlags")).contains("license_spdx_unknown"));
+        assertFalse(((List<?>) unmapped.get("riskFlags")).contains("missing_license"));
+        assertEquals("NOASSERTION", ((Map<?, ?>) unmapped.get("evidence")).get("licenseSpdx"));
+        assertFalse(((List<?>) unmapped.get("missingData")).contains("license"));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> unmappedDimensions = (List<Map<String, Object>>) unmapped.get("dimensions");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> missingDimensions = (List<Map<String, Object>>) noLicense.get("dimensions");
+        Map<String, Object> mit = service.score(baseRepo(), List.of(), List.of());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> mitDimensions = (List<Map<String, Object>>) mit.get("dimensions");
+        double unmappedDocs = ((Number) unmappedDimensions.get(3).get("score")).doubleValue();
+        double missingDocs = ((Number) missingDimensions.get(3).get("score")).doubleValue();
+        double mitDocs = ((Number) mitDimensions.get(3).get("score")).doubleValue();
+        assertEquals(missingDocs, unmappedDocs);
+        assertEquals(10.0, mitDocs - unmappedDocs);
+        assertTrue(((List<?>) ((Map<?, ?>) unmappedDimensions.get(3)).get("inputs")).contains("license_spdx_unknown"));
     }
 
     @Test

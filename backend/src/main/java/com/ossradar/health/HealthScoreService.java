@@ -65,7 +65,8 @@ public class HealthScoreService {
                 "Documentation/CI signals are heuristic without cloning the repository.",
                 "An archived repository caps the maintenance score at 15.",
                 "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; a missing profile does not invent those flags.",
-                "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml."));
+                "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml.",
+                "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -88,14 +89,17 @@ public class HealthScoreService {
             evidence.put("readmePresent", filePresent(communityProfile, "readme"));
             evidence.put("securityPolicyPresent", filePresent(communityProfile, "security"));
         }
+        String licenseSpdx = text(repo.path("license"), "spdx_id");
+        evidence.put("licenseSpdx", licenseSpdx);
         result.put("evidence", evidence);
         List<String> riskFlags = new ArrayList<>();
         if (archived) {
             riskFlags.add("archived");
         }
-        String license = text(repo.path("license"), "spdx_id");
-        if (license == null || license.isBlank() || "NOASSERTION".equals(license)) {
+        if (licenseSpdx == null || licenseSpdx.isBlank()) {
             riskFlags.add("missing_license");
+        } else if ("NOASSERTION".equalsIgnoreCase(licenseSpdx)) {
+            riskFlags.add("license_spdx_unknown");
         }
         if (daysSincePush != null && daysSincePush > 365) {
             riskFlags.add("stale_commit");
@@ -215,10 +219,12 @@ public class HealthScoreService {
             score += 15;
             evidence.add("has_pages");
         }
-        String license = repo.path("license").path("spdx_id").asText(null);
-        if (license != null) {
+        String license = text(repo.path("license"), "spdx_id");
+        if (license != null && !license.isBlank() && !"NOASSERTION".equalsIgnoreCase(license)) {
             score += 10;
             evidence.add("license=" + license);
+        } else if (license != null && "NOASSERTION".equalsIgnoreCase(license)) {
+            evidence.add("license_spdx_unknown");
         } else {
             missing.add("license");
         }
@@ -240,7 +246,7 @@ public class HealthScoreService {
                 "documentation_ci",
                 Math.min(100, score),
                 "Lightweight documentation and project hygiene signals available from the GitHub repo API",
-                "heuristic points for description/issues/wiki/pages/license; README +10 and SECURITY.md +5 when the community profile is present",
+                "heuristic points for description/issues/wiki/pages/license; a mapped SPDX id is +10 and NOASSERTION is not; README +10 and SECURITY.md +5 when the community profile is present",
                 evidence);
     }
 
