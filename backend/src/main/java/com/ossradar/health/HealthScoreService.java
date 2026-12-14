@@ -81,7 +81,8 @@ public class HealthScoreService {
                 "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag.",
                 "An empty release sample, a release with no published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not.",
                 "A GPL, LGPL, or AGPL SPDX id, or a known weak-copyleft id such as MPL-2.0, adds license_copyleft. MIT, Apache-2.0, a blank id, and NOASSERTION do not.",
-                "A fetched contributor sample with nobody in it adds no_contributors. A null sample does not, and a sample of one person stays bus_factor only."));
+                "A fetched contributor sample with nobody in it adds no_contributors. A null sample does not, and a sample of one person stays bus_factor only.",
+                "A non-blank default_branch other than main or master adds default_branch_uncommon. Comparison is case-sensitive. A missing, null, or blank field does not add the flag, and the score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -160,6 +161,13 @@ public class HealthScoreService {
         }
         if (contributors != null && contributors.isEmpty()) {
             riskFlags.add("no_contributors");
+        }
+        String defaultBranch = text(repo, "default_branch");
+        if (defaultBranch != null && !defaultBranch.isBlank()) {
+            evidence.put("defaultBranch", defaultBranch);
+            if (!"main".equals(defaultBranch) && !"master".equals(defaultBranch)) {
+                riskFlags.add("default_branch_uncommon");
+            }
         }
         result.put("riskFlags", riskFlags);
         result.put("kind", Map.of(

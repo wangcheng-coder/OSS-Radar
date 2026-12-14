@@ -330,6 +330,56 @@ class HealthScoreServiceTest {
         assertFalse(((List<?>) two.get("riskFlags")).contains("bus_factor"));
     }
 
+    @Test
+    void flagsADefaultBranchOtherThanMainOrMasterWithoutChangingTheScore() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) missing.get("riskFlags")).contains("default_branch_uncommon"));
+        assertFalse(((Map<?, ?>) missing.get("evidence")).containsKey("defaultBranch"));
+        double overall = ((Number) missing.get("overallScore")).doubleValue();
+        double docs = dimensionScore(missing, "documentation_ci");
+
+        repo.put("default_branch", "main");
+        Map<String, Object> mainBranch = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) mainBranch.get("riskFlags")).contains("default_branch_uncommon"));
+        assertEquals("main", ((Map<?, ?>) mainBranch.get("evidence")).get("defaultBranch"));
+
+        repo.put("default_branch", "master");
+        Map<String, Object> master = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) master.get("riskFlags")).contains("default_branch_uncommon"));
+        assertEquals("master", ((Map<?, ?>) master.get("evidence")).get("defaultBranch"));
+
+        repo.put("default_branch", "develop");
+        Map<String, Object> develop = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) develop.get("riskFlags")).contains("default_branch_uncommon"));
+        assertEquals("develop", ((Map<?, ?>) develop.get("evidence")).get("defaultBranch"));
+        assertEquals(overall, ((Number) develop.get("overallScore")).doubleValue());
+        assertEquals(docs, dimensionScore(develop, "documentation_ci"));
+
+        repo.put("default_branch", "Main");
+        assertTrue(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("default_branch_uncommon"));
+
+        repo.put("default_branch", " ");
+        Map<String, Object> blank = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) blank.get("riskFlags")).contains("default_branch_uncommon"));
+        assertFalse(((Map<?, ?>) blank.get("evidence")).containsKey("defaultBranch"));
+
+        repo.putNull("default_branch");
+        Map<String, Object> absent = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) absent.get("riskFlags")).contains("default_branch_uncommon"));
+        assertFalse(((Map<?, ?>) absent.get("evidence")).containsKey("defaultBranch"));
+    }
+
+    private static double dimensionScore(Map<String, Object> report, String id) {
+        for (Object item : (List<?>) report.get("dimensions")) {
+            Map<?, ?> row = (Map<?, ?>) item;
+            if (id.equals(row.get("id"))) {
+                return ((Number) row.get("score")).doubleValue();
+            }
+        }
+        throw new AssertionError(id);
+    }
+
     private ObjectNode baseRepo() {
         ObjectNode repo = mapper.createObjectNode();
         repo.put("full_name", "acme/risk");

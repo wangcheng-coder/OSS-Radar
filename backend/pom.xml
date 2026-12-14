@@ -11,7 +11,7 @@
   </parent>
   <groupId>com.ossradar</groupId>
   <artifactId>oss-radar</artifactId>
-  <version>0.1.4</version>
+  <version>0.1.5</version>
   <name>OSS Radar</name>
   <properties>
     <java.version>17</java.version>

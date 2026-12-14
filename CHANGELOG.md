@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 — 2026-12-14
+
+### Added
+- Health reports add `default_branch_uncommon` when `default_branch` is a non-blank value other than `main` or `master`. Comparison is case-sensitive. A missing, null, or blank field does not add the flag, and the score is unchanged.
+
 ## 0.1.4 — 2026-12-14
 
 ### Added
