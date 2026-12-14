@@ -624,7 +624,7 @@ class HealthScoreServiceTest {
         Map<String, Object> text = service.score(repo, List.of(), List.of());
         assertFalse(((List<?>) text.get("riskFlags")).contains("wiki_enabled"));
         assertFalse(((Map<?, ?>) text.get("evidence")).containsKey("wikiEnabled"));
-        assertEquals(overall, ((Number) text.get("overallScore")).doubleValue());
+        assertEquals(((Number) enabled.get("overallScore")).doubleValue(), ((Number) text.get("overallScore")).doubleValue());
 
         repo.putNull("has_wiki");
         Map<String, Object> nil = service.score(repo, List.of(), List.of());
