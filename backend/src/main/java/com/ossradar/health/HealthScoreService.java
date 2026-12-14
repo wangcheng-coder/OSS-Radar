@@ -95,7 +95,8 @@ public class HealthScoreService {
                 "issues_disabled is set only when has_issues is the boolean false. A missing field, null, a non-boolean value, and true do not add the flag. The score is unchanged.",
                 "license_file_missing is set only when the community profile files object contains a license field and that field is null. A profile without the field does not add the flag, and the score is unchanged.",
                 "wiki_enabled is set only when has_wiki is the boolean true. A missing field, null, a non-boolean value, and false do not add the flag. The documentation score already includes wiki points and is not changed again.",
-                "discussions_count_zero is set only when discussions_count is the integer 0. A missing field, null, a non-integer, and any other integer do not add the flag. The score is unchanged."));
+                "discussions_count_zero is set only when discussions_count is the integer 0. A missing field, null, a non-integer, and any other integer do not add the flag. The score is unchanged.",
+                "A null, missing, or blank language adds language_missing. A non-blank language does not, and the score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -263,6 +264,12 @@ public class HealthScoreService {
             if (discussions.intValue() == 0) {
                 riskFlags.add("discussions_count_zero");
             }
+        }
+        String language = text(repo, "language");
+        if (language != null && !language.isBlank()) {
+            evidence.put("language", language);
+        } else {
+            riskFlags.add("language_missing");
         }
         String defaultBranch = text(repo, "default_branch");
         if (defaultBranch != null && !defaultBranch.isBlank()) {

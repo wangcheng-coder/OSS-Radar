@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.15 — 2026-12-14
+
+### Added
+- Health reports add `language_missing` when `language` is missing, null, or blank. A non-blank language does not add the flag. Evidence records `language` only for a non-blank value. The score is unchanged.
+
 ## 0.1.14 — 2026-12-14
 
 ### Added

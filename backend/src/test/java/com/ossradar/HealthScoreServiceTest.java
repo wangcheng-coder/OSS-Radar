@@ -662,6 +662,30 @@ class HealthScoreServiceTest {
         assertFalse(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("discussions_count_zero"));
     }
 
+    @Test
+    void flagsAMissingLanguageWithoutChangingTheScore() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) missing.get("riskFlags")).contains("language_missing"));
+        assertFalse(((Map<?, ?>) missing.get("evidence")).containsKey("language"));
+        double overall = ((Number) missing.get("overallScore")).doubleValue();
+
+        repo.put("language", " ");
+        Map<String, Object> blank = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) blank.get("riskFlags")).contains("language_missing"));
+        assertEquals(overall, ((Number) blank.get("overallScore")).doubleValue());
+
+        repo.putNull("language");
+        assertTrue(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("language_missing"));
+
+        repo.put("language", "Java");
+        Map<String, Object> named = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) named.get("riskFlags")).contains("language_missing"));
+        assertEquals("Java", ((Map<?, ?>) named.get("evidence")).get("language"));
+        assertEquals(overall, ((Number) named.get("overallScore")).doubleValue());
+        assertEquals(dimensionScore(missing, "documentation_ci"), dimensionScore(named, "documentation_ci"));
+    }
+
     private ObjectNode pull(String field, Object value) {
         ObjectNode node = mapper.createObjectNode();
         if (value instanceof Instant instant) {
