@@ -94,7 +94,8 @@ public class HealthScoreService {
                 "mirror_or_fork_of_fork is set when mirror_url is non-blank, or when fork is true and both parent.full_name and source.full_name are non-blank and different. A normal fork, a missing parent or source, and a blank mirror_url do not add the flag. The score is unchanged.",
                 "issues_disabled is set only when has_issues is the boolean false. A missing field, null, a non-boolean value, and true do not add the flag. The score is unchanged.",
                 "license_file_missing is set only when the community profile files object contains a license field and that field is null. A profile without the field does not add the flag, and the score is unchanged.",
-                "wiki_enabled is set only when has_wiki is the boolean true. A missing field, null, a non-boolean value, and false do not add the flag. The documentation score already includes wiki points and is not changed again."));
+                "wiki_enabled is set only when has_wiki is the boolean true. A missing field, null, a non-boolean value, and false do not add the flag. The documentation score already includes wiki points and is not changed again.",
+                "discussions_count_zero is set only when discussions_count is the integer 0. A missing field, null, a non-integer, and any other integer do not add the flag. The score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -254,6 +255,13 @@ public class HealthScoreService {
             evidence.put("wikiEnabled", wikiNode.booleanValue());
             if (wikiNode.booleanValue()) {
                 riskFlags.add("wiki_enabled");
+            }
+        }
+        JsonNode discussions = repo.get("discussions_count");
+        if (discussions != null && discussions.isIntegralNumber()) {
+            evidence.put("discussionsCount", discussions.intValue());
+            if (discussions.intValue() == 0) {
+                riskFlags.add("discussions_count_zero");
             }
         }
         String defaultBranch = text(repo, "default_branch");

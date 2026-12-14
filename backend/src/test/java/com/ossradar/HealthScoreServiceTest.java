@@ -632,6 +632,36 @@ class HealthScoreServiceTest {
         assertEquals(overall, ((Number) nil.get("overallScore")).doubleValue());
     }
 
+    @Test
+    void flagsZeroDiscussionsWithoutChangingTheScore() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) missing.get("riskFlags")).contains("discussions_count_zero"));
+        assertFalse(((Map<?, ?>) missing.get("evidence")).containsKey("discussionsCount"));
+        double overall = ((Number) missing.get("overallScore")).doubleValue();
+
+        repo.put("discussions_count", 0);
+        Map<String, Object> zero = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) zero.get("riskFlags")).contains("discussions_count_zero"));
+        assertEquals(0, ((Number) ((Map<?, ?>) zero.get("evidence")).get("discussionsCount")).intValue());
+        assertEquals(overall, ((Number) zero.get("overallScore")).doubleValue());
+
+        repo.put("discussions_count", 4);
+        Map<String, Object> some = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) some.get("riskFlags")).contains("discussions_count_zero"));
+        assertEquals(4, ((Number) ((Map<?, ?>) some.get("evidence")).get("discussionsCount")).intValue());
+        assertEquals(overall, ((Number) some.get("overallScore")).doubleValue());
+
+        repo.put("discussions_count", 0.0);
+        Map<String, Object> fraction = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) fraction.get("riskFlags")).contains("discussions_count_zero"));
+        assertFalse(((Map<?, ?>) fraction.get("evidence")).containsKey("discussionsCount"));
+        assertEquals(overall, ((Number) fraction.get("overallScore")).doubleValue());
+
+        repo.putNull("discussions_count");
+        assertFalse(((List<?>) service.score(repo, List.of(), List.of()).get("riskFlags")).contains("discussions_count_zero"));
+    }
+
     private ObjectNode pull(String field, Object value) {
         ObjectNode node = mapper.createObjectNode();
         if (value instanceof Instant instant) {

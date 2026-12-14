@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.14 — 2026-12-14
+
+### Added
+- Health reports add `discussions_count_zero` only when `discussions_count` is the integer 0. A missing field, null, a non-integer, and any other integer do not add the flag. Evidence records `discussionsCount` only for an integer. The score is unchanged.
+
 ## 0.1.13 — 2026-12-14
 
 ### Added
