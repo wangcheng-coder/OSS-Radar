@@ -92,7 +92,8 @@ public class HealthScoreService {
                 "A null, missing, or blank description adds description_empty. A non-blank description does not. The documentation score already omits description points in that case and is not changed again.",
                 "A missing, null, or blank homepage adds homepage_missing. A non-blank homepage does not, and the score is unchanged.",
                 "mirror_or_fork_of_fork is set when mirror_url is non-blank, or when fork is true and both parent.full_name and source.full_name are non-blank and different. A normal fork, a missing parent or source, and a blank mirror_url do not add the flag. The score is unchanged.",
-                "issues_disabled is set only when has_issues is the boolean false. A missing field, null, a non-boolean value, and true do not add the flag. The score is unchanged."));
+                "issues_disabled is set only when has_issues is the boolean false. A missing field, null, a non-boolean value, and true do not add the flag. The score is unchanged.",
+                "license_file_missing is set only when the community profile files object contains a license field and that field is null. A profile without the field does not add the flag, and the score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -116,6 +117,9 @@ public class HealthScoreService {
             evidence.put("securityPolicyPresent", filePresent(communityProfile, "security"));
             if (communityProfile.path("files").has("codeowners")) {
                 evidence.put("codeownersPresent", filePresent(communityProfile, "codeowners"));
+            }
+            if (communityProfile.path("files").has("license")) {
+                evidence.put("licenseFilePresent", filePresent(communityProfile, "license"));
             }
         }
         String licenseSpdx = text(repo.path("license"), "spdx_id");
@@ -145,6 +149,9 @@ public class HealthScoreService {
             }
             if (communityProfile.path("files").has("codeowners") && !filePresent(communityProfile, "codeowners")) {
                 riskFlags.add("missing_codeowners");
+            }
+            if (communityProfile.path("files").has("license") && !filePresent(communityProfile, "license")) {
+                riskFlags.add("license_file_missing");
             }
         }
         int openIssues = repo.path("open_issues_count").asInt(-1);

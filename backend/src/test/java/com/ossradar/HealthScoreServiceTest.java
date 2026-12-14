@@ -404,6 +404,39 @@ class HealthScoreServiceTest {
     }
 
     @Test
+    void flagsAMissingLicenseFileOnlyWhenThePayloadFieldIsPresent() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> noProfile = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) noProfile.get("riskFlags")).contains("license_file_missing"));
+        double overall = ((Number) noProfile.get("overallScore")).doubleValue();
+
+        ObjectNode omitted = mapper.createObjectNode();
+        omitted.putObject("files").putNull("readme");
+        Map<String, Object> withoutField = service.score(repo, List.of(), List.of(), omitted);
+        assertFalse(((List<?>) withoutField.get("riskFlags")).contains("license_file_missing"));
+        assertFalse(((Map<?, ?>) withoutField.get("evidence")).containsKey("licenseFilePresent"));
+
+        ObjectNode missing = mapper.createObjectNode();
+        ObjectNode missingFiles = missing.putObject("files");
+        missingFiles.putNull("readme");
+        missingFiles.putNull("license");
+        Map<String, Object> flagged = service.score(repo, List.of(), List.of(), missing);
+        assertTrue(((List<?>) flagged.get("riskFlags")).contains("license_file_missing"));
+        assertEquals(false, ((Map<?, ?>) flagged.get("evidence")).get("licenseFilePresent"));
+        assertEquals(((Number) withoutField.get("overallScore")).doubleValue(), ((Number) flagged.get("overallScore")).doubleValue());
+
+        ObjectNode present = mapper.createObjectNode();
+        ObjectNode presentFiles = present.putObject("files");
+        presentFiles.putNull("readme");
+        presentFiles.putObject("license").put("html_url", "https://github.com/acme/risk/blob/main/LICENSE");
+        Map<String, Object> found = service.score(repo, List.of(), List.of(), present);
+        assertFalse(((List<?>) found.get("riskFlags")).contains("license_file_missing"));
+        assertEquals(true, ((Map<?, ?>) found.get("evidence")).get("licenseFilePresent"));
+        assertEquals(((Number) flagged.get("overallScore")).doubleValue(), ((Number) found.get("overallScore")).doubleValue());
+        assertEquals(overall, ((Number) noProfile.get("overallScore")).doubleValue());
+    }
+
+    @Test
     void flagsAFewOpenPullsOnlyWhenEveryDatedItemIsOlderThan90Days() {
         ObjectNode repo = baseRepo();
         Map<String, Object> missing = service.score(repo, List.of(), List.of());

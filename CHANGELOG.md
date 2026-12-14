@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.12 — 2026-12-14
+
+### Added
+- Health reports add `license_file_missing` only when the community profile `files` object contains `license` and that value is null. A profile that omits the field does not add the flag. The score is unchanged.
+
 ## 0.1.11 — 2026-12-14
 
 ### Added
