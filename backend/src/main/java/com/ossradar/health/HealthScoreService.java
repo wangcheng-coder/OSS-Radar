@@ -10,6 +10,10 @@ import java.util.Map;
 
 public class HealthScoreService {
     public static final String MODEL_VERSION = "health-v1";
+    /** GitHub's open_issues_count includes open pull requests. */
+    public static final int OPEN_ISSUES_RISK_THRESHOLD = 100;
+    /** A fork with no push, or a push older than this many days, is inactive. */
+    public static final long INACTIVE_FORK_AFTER_DAYS = 180;
 
     public Map<String, Object> score(JsonNode repo, List<JsonNode> releases, List<JsonNode> contributors) {
         return score(repo, releases, contributors, null);
@@ -17,6 +21,15 @@ public class HealthScoreService {
 
     public Map<String, Object> score(
             JsonNode repo, List<JsonNode> releases, List<JsonNode> contributors, JsonNode communityProfile) {
+        return score(repo, releases, contributors, communityProfile, null);
+    }
+
+    public Map<String, Object> score(
+            JsonNode repo,
+            List<JsonNode> releases,
+            List<JsonNode> contributors,
+            JsonNode communityProfile,
+            Boolean workflowsPresent) {
         List<String> missing = new ArrayList<>();
         Instant now = Instant.now();
 
@@ -51,7 +64,8 @@ public class HealthScoreService {
                 "Contributor lists may be truncated by GitHub API pagination.",
                 "Documentation/CI signals are heuristic without cloning the repository.",
                 "An archived repository caps the maintenance score at 15.",
-                "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; a missing profile does not invent those flags."));
+                "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; a missing profile does not invent those flags.",
+                "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -59,7 +73,11 @@ public class HealthScoreService {
         evidence.put("stars", repo.path("stargazers_count").asInt(-1));
         evidence.put("forks", repo.path("forks_count").asInt(-1));
         evidence.put("releaseCountSample", releases.size());
-        evidence.put("contributorCountSample", contributors.size());
+        evidence.put("contributorCountSample", contributors == null ? 0 : contributors.size());
+        evidence.put("fork", repo.path("fork").asBoolean(false));
+        if (workflowsPresent != null) {
+            evidence.put("ciWorkflowPresent", workflowsPresent);
+        }
         evidence.put("htmlUrl", text(repo, "html_url"));
         evidence.put("archived", archived);
         Long daysSincePush = daysSincePush(repo, now);
@@ -89,6 +107,21 @@ public class HealthScoreService {
             if (!filePresent(communityProfile, "security")) {
                 riskFlags.add("missing_security_policy");
             }
+        }
+        int openIssues = repo.path("open_issues_count").asInt(-1);
+        if (openIssues >= OPEN_ISSUES_RISK_THRESHOLD) {
+            riskFlags.add("open_issues_risk");
+        }
+        boolean fork = repo.path("fork").asBoolean(false);
+        if (fork && (daysSincePush == null || daysSincePush > INACTIVE_FORK_AFTER_DAYS)) {
+            riskFlags.add("inactive_fork");
+        }
+        if (contributors != null && contributors.size() == 1) {
+            riskFlags.add("bus_factor");
+        }
+        if (Boolean.FALSE.equals(workflowsPresent)) {
+            riskFlags.add("missing_ci");
+            missing.add("workflows");
         }
         result.put("riskFlags", riskFlags);
         result.put("kind", Map.of(

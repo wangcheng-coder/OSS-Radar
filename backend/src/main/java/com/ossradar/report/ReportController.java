@@ -48,6 +48,7 @@ public class ReportController {
         List<JsonNode> releases = gitHubClient.listReleases(owner, repo);
         List<JsonNode> contributors = gitHubClient.listContributors(owner, repo);
         JsonNode community = gitHubClient.getCommunityProfile(owner, repo);
-        return healthScoreService.score(repository, releases, contributors, community);
+        boolean workflows = gitHubClient.hasWorkflows(owner, repo);
+        return healthScoreService.score(repository, releases, contributors, community, workflows);
     }
 }

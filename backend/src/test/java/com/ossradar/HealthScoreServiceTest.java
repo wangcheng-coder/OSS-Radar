@@ -130,4 +130,66 @@ class HealthScoreServiceTest {
         double withoutFiles = ((Number) absentDimensions.get(3).get("score")).doubleValue();
         assertEquals(15.0, withFiles - withoutFiles);
     }
+
+    @Test
+    void flagsOneHundredOpenIssuesAndASingleContributor() {
+        ObjectNode repo = baseRepo();
+        repo.put("open_issues_count", HealthScoreService.OPEN_ISSUES_RISK_THRESHOLD - 1);
+        ObjectNode person = mapper.createObjectNode().put("login", "solo");
+        Map<String, Object> below = service.score(repo, List.of(), List.of(person));
+        assertFalse(((List<?>) below.get("riskFlags")).contains("open_issues_risk"));
+        assertTrue(((List<?>) below.get("riskFlags")).contains("bus_factor"));
+        assertEquals(1, ((Number) ((Map<?, ?>) below.get("evidence")).get("contributorCountSample")).intValue());
+
+        repo.put("open_issues_count", HealthScoreService.OPEN_ISSUES_RISK_THRESHOLD);
+        Map<String, Object> atThreshold = service.score(repo, List.of(), List.of(person, person));
+        assertTrue(((List<?>) atThreshold.get("riskFlags")).contains("open_issues_risk"));
+        assertFalse(((List<?>) atThreshold.get("riskFlags")).contains("bus_factor"));
+
+        Map<String, Object> emptySample = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) emptySample.get("riskFlags")).contains("bus_factor"));
+        Map<String, Object> unknownSample = service.score(repo, List.of(), null);
+        assertFalse(((List<?>) unknownSample.get("riskFlags")).contains("bus_factor"));
+    }
+
+    @Test
+    void flagsInactiveForkAndMissingWorkflowYaml() {
+        ObjectNode repo = baseRepo();
+        repo.put("fork", true);
+        repo.put("pushed_at", Instant.now().minus(HealthScoreService.INACTIVE_FORK_AFTER_DAYS, ChronoUnit.DAYS).toString());
+        Map<String, Object> boundary = service.score(repo, List.of(), List.of(), null, true);
+        assertFalse(((List<?>) boundary.get("riskFlags")).contains("inactive_fork"));
+        assertFalse(((List<?>) boundary.get("riskFlags")).contains("missing_ci"));
+        assertEquals(true, ((Map<?, ?>) boundary.get("evidence")).get("ciWorkflowPresent"));
+        assertEquals(true, ((Map<?, ?>) boundary.get("evidence")).get("fork"));
+
+        repo.put("pushed_at", Instant.now().minus(HealthScoreService.INACTIVE_FORK_AFTER_DAYS + 1, ChronoUnit.DAYS).toString());
+        Map<String, Object> idle = service.score(repo, List.of(), List.of(), null, false);
+        assertTrue(((List<?>) idle.get("riskFlags")).contains("inactive_fork"));
+        assertFalse(((List<?>) idle.get("riskFlags")).contains("stale_commit"));
+        assertTrue(((List<?>) idle.get("riskFlags")).contains("missing_ci"));
+        assertTrue(((List<?>) idle.get("missingData")).contains("workflows"));
+        assertEquals(false, ((Map<?, ?>) idle.get("evidence")).get("ciWorkflowPresent"));
+
+        repo.put("fork", false);
+        repo.put("pushed_at", Instant.now().minus(400, ChronoUnit.DAYS).toString());
+        Map<String, Object> notAFork = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) notAFork.get("riskFlags")).contains("stale_commit"));
+        assertFalse(((List<?>) notAFork.get("riskFlags")).contains("inactive_fork"));
+        assertFalse(((List<?>) notAFork.get("riskFlags")).contains("missing_ci"));
+        assertFalse(((Map<?, ?>) notAFork.get("evidence")).containsKey("ciWorkflowPresent"));
+    }
+
+    private ObjectNode baseRepo() {
+        ObjectNode repo = mapper.createObjectNode();
+        repo.put("full_name", "acme/risk");
+        repo.put("html_url", "https://github.com/acme/risk");
+        repo.put("pushed_at", Instant.now().minus(2, ChronoUnit.DAYS).toString());
+        repo.put("open_issues_count", 0);
+        repo.put("stargazers_count", 1);
+        repo.put("forks_count", 0);
+        repo.put("description", "Risk");
+        repo.putObject("license").put("spdx_id", "MIT");
+        return repo;
+    }
 }

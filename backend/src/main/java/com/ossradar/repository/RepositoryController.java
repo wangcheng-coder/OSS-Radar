@@ -48,7 +48,8 @@ public class RepositoryController {
         List<JsonNode> releases = gitHubClient.listReleases(owner, repo);
         List<JsonNode> contributors = gitHubClient.listContributors(owner, repo);
         JsonNode community = gitHubClient.getCommunityProfile(owner, repo);
-        Map<String, Object> score = healthScoreService.score(repository, releases, contributors, community);
+        boolean workflows = gitHubClient.hasWorkflows(owner, repo);
+        Map<String, Object> score = healthScoreService.score(repository, releases, contributors, community, workflows);
         score.put("repository", repository.path("full_name").asText());
         return score;
     }

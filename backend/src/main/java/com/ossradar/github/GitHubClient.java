@@ -6,6 +6,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -54,6 +55,32 @@ public class GitHubClient {
 
     public List<JsonNode> listContributors(String owner, String repo) {
         return arrayOrEmpty(get(apiBase + "/repos/" + owner + "/" + repo + "/contributors?per_page=30"));
+    }
+
+    /**
+     * True when {@code .github/workflows} contains at least one {@code .yml} or {@code .yaml} file.
+     * A 404 or a directory without workflow files is false.
+     */
+    public boolean hasWorkflows(String owner, String repo) {
+        try {
+            JsonNode node = get(apiBase + "/repos/" + owner + "/" + repo + "/contents/.github/workflows");
+            if (node == null || !node.isArray()) {
+                return false;
+            }
+            for (JsonNode entry : node) {
+                String type = entry.path("type").asText("");
+                String name = entry.path("name").asText("").toLowerCase(Locale.ROOT);
+                if ("file".equals(type) && (name.endsWith(".yml") || name.endsWith(".yaml"))) {
+                    return true;
+                }
+            }
+            return false;
+        } catch (ResponseStatusException ex) {
+            if (ex.getStatusCode().value() == 404) {
+                return false;
+            }
+            throw ex;
+        }
     }
 
     public JsonNode getCommunityProfile(String owner, String repo) {

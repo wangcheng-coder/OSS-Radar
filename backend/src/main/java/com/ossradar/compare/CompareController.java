@@ -32,7 +32,8 @@ public class CompareController {
                     repo,
                     gitHubClient.listReleases(parts[0], parts[1]),
                     gitHubClient.listContributors(parts[0], parts[1]),
-                    gitHubClient.getCommunityProfile(parts[0], parts[1]));
+                    gitHubClient.getCommunityProfile(parts[0], parts[1]),
+                    gitHubClient.hasWorkflows(parts[0], parts[1]));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("fullName", fullName);
             row.put("stars", repo.path("stargazers_count").asInt());

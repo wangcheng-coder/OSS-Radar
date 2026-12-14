@@ -7,7 +7,7 @@ OSS Radar helps teams evaluate open-source projects with **evidence-based** metr
 ## What works in 0.1.0
 
 - GitHub repository search and profiles
-- Transparent health scoring (maintenance, releases, community, docs/CI signals). Archived repositories cap the maintenance score at 15. Reports list risk flags for an archived repository, a missing SPDX license, a last push older than 365 days (`stale_commit`), and—when the GitHub community profile is available—a missing README or SECURITY.md.
+- Transparent health scoring (maintenance, releases, community, docs/CI signals). Archived repositories cap the maintenance score at 15. Reports list risk flags for an archived repository, a missing SPDX license, a last push older than 365 days (`stale_commit`), and—when the GitHub community profile is available—a missing README or SECURITY.md. They also flag 100 or more open issues (`open_issues_risk`), a fork with no push in 180 days (`inactive_fork`), a contributor sample of exactly one person (`bus_factor`), and a `.github/workflows` directory with no workflow yaml (`missing_ci`).
 - Contributor and release summaries
 - Watchlist CRUD
 - Compare repositories
