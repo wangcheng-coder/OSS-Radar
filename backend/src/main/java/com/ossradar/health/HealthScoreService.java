@@ -90,7 +90,8 @@ public class HealthScoreService {
                 "missing_codeowners is set only when the community profile files object contains a codeowners field and that field is null. A profile without the field does not add the flag, and the score is unchanged.",
                 "few_open_prs_stale is set only when pulls is an array of 1 to 3 items and every item has updated_at or created_at older than 90 days. An empty array, a missing field, four or more items, an item with no date, or an item from exactly 90 days ago does not add the flag. The score is unchanged.",
                 "A null, missing, or blank description adds description_empty. A non-blank description does not. The documentation score already omits description points in that case and is not changed again.",
-                "A missing, null, or blank homepage adds homepage_missing. A non-blank homepage does not, and the score is unchanged."));
+                "A missing, null, or blank homepage adds homepage_missing. A non-blank homepage does not, and the score is unchanged.",
+                "mirror_or_fork_of_fork is set when mirror_url is non-blank, or when fork is true and both parent.full_name and source.full_name are non-blank and different. A normal fork, a missing parent or source, and a blank mirror_url do not add the flag. The score is unchanged."));
         Map<String, Object> evidence = new LinkedHashMap<>();
         evidence.put("fullName", text(repo, "full_name"));
         evidence.put("pushedAt", text(repo, "pushed_at"));
@@ -197,6 +198,28 @@ public class HealthScoreService {
             if (openPulls >= 1 && openPulls <= FEW_OPEN_PRS && allStale && !undated) {
                 riskFlags.add("few_open_prs_stale");
             }
+        }
+        String mirrorUrl = text(repo, "mirror_url");
+        boolean mirror = mirrorUrl != null && !mirrorUrl.isBlank();
+        if (mirror) {
+            evidence.put("mirrorUrl", mirrorUrl);
+        }
+        String parentName = text(repo.path("parent"), "full_name");
+        String sourceName = text(repo.path("source"), "full_name");
+        boolean parentPresent = parentName != null && !parentName.isBlank();
+        boolean sourcePresent = sourceName != null && !sourceName.isBlank();
+        if (parentPresent) {
+            evidence.put("parentFullName", parentName);
+        }
+        if (sourcePresent) {
+            evidence.put("sourceFullName", sourceName);
+        }
+        boolean forkOfFork = repo.path("fork").asBoolean(false)
+                && parentPresent
+                && sourcePresent
+                && !parentName.equals(sourceName);
+        if (mirror || forkOfFork) {
+            riskFlags.add("mirror_or_fork_of_fork");
         }
         String homepage = text(repo, "homepage");
         if (homepage != null && !homepage.isBlank()) {

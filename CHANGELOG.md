@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.10 — 2026-12-14
+
+### Added
+- Health reports add `mirror_or_fork_of_fork` when `mirror_url` is non-blank, or when `fork` is true and both `parent.full_name` and `source.full_name` are non-blank and different. A normal fork, a missing parent or source, and a blank `mirror_url` do not add the flag. Only those payload fields are used. The score is unchanged.
+
 ## 0.1.9 — 2026-12-14
 
 ### Added

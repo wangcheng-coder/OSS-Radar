@@ -493,6 +493,47 @@ class HealthScoreServiceTest {
         assertEquals(dimensionScore(missing, "documentation_ci"), dimensionScore(found, "documentation_ci"));
     }
 
+    @Test
+    void flagsAMirrorOrAForkOfAForkFromPayloadFieldsOnly() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> plain = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) plain.get("riskFlags")).contains("mirror_or_fork_of_fork"));
+        double overall = ((Number) plain.get("overallScore")).doubleValue();
+        double docs = dimensionScore(plain, "documentation_ci");
+
+        repo.put("fork", true);
+        Map<String, Object> forkOnly = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) forkOnly.get("riskFlags")).contains("mirror_or_fork_of_fork"));
+
+        repo.putObject("parent").put("full_name", "acme/root");
+        repo.putObject("source").put("full_name", "acme/root");
+        Map<String, Object> normalFork = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) normalFork.get("riskFlags")).contains("mirror_or_fork_of_fork"));
+        assertEquals("acme/root", ((Map<?, ?>) normalFork.get("evidence")).get("parentFullName"));
+        assertEquals("acme/root", ((Map<?, ?>) normalFork.get("evidence")).get("sourceFullName"));
+
+        repo.putObject("parent").put("full_name", "acme/mid");
+        Map<String, Object> nested = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) nested.get("riskFlags")).contains("mirror_or_fork_of_fork"));
+        assertEquals("acme/mid", ((Map<?, ?>) nested.get("evidence")).get("parentFullName"));
+        assertEquals(overall, ((Number) nested.get("overallScore")).doubleValue());
+        assertEquals(docs, dimensionScore(nested, "documentation_ci"));
+
+        repo.remove("parent");
+        repo.remove("source");
+        repo.put("fork", false);
+        repo.put("mirror_url", " ");
+        Map<String, Object> blankMirror = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) blankMirror.get("riskFlags")).contains("mirror_or_fork_of_fork"));
+        assertFalse(((Map<?, ?>) blankMirror.get("evidence")).containsKey("mirrorUrl"));
+
+        repo.put("mirror_url", "https://git.example/acme/risk.git");
+        Map<String, Object> mirror = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) mirror.get("riskFlags")).contains("mirror_or_fork_of_fork"));
+        assertEquals("https://git.example/acme/risk.git", ((Map<?, ?>) mirror.get("evidence")).get("mirrorUrl"));
+        assertEquals(overall, ((Number) mirror.get("overallScore")).doubleValue());
+    }
+
     private ObjectNode pull(String field, Object value) {
         ObjectNode node = mapper.createObjectNode();
         if (value instanceof Instant instant) {
