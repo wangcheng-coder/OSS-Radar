@@ -686,6 +686,39 @@ class HealthScoreServiceTest {
         assertEquals(dimensionScore(missing, "documentation_ci"), dimensionScore(named, "documentation_ci"));
     }
 
+    @Test
+    void flagsDisabledForkingWithoutChangingTheScore() {
+        ObjectNode repo = baseRepo();
+        Map<String, Object> missing = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) missing.get("riskFlags")).contains("forking_disabled"));
+        assertFalse(((Map<?, ?>) missing.get("evidence")).containsKey("forkingAllowed"));
+        double overall = ((Number) missing.get("overallScore")).doubleValue();
+
+        repo.put("allow_forking", false);
+        Map<String, Object> disabled = service.score(repo, List.of(), List.of());
+        assertTrue(((List<?>) disabled.get("riskFlags")).contains("forking_disabled"));
+        assertEquals(false, ((Map<?, ?>) disabled.get("evidence")).get("forkingAllowed"));
+        assertEquals(overall, ((Number) disabled.get("overallScore")).doubleValue());
+        assertEquals(dimensionScore(missing, "documentation_ci"), dimensionScore(disabled, "documentation_ci"));
+
+        repo.put("allow_forking", true);
+        Map<String, Object> enabled = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) enabled.get("riskFlags")).contains("forking_disabled"));
+        assertEquals(true, ((Map<?, ?>) enabled.get("evidence")).get("forkingAllowed"));
+        assertEquals(overall, ((Number) enabled.get("overallScore")).doubleValue());
+
+        repo.put("allow_forking", "false");
+        Map<String, Object> text = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) text.get("riskFlags")).contains("forking_disabled"));
+        assertFalse(((Map<?, ?>) text.get("evidence")).containsKey("forkingAllowed"));
+        assertEquals(overall, ((Number) text.get("overallScore")).doubleValue());
+
+        repo.putNull("allow_forking");
+        Map<String, Object> nil = service.score(repo, List.of(), List.of());
+        assertFalse(((List<?>) nil.get("riskFlags")).contains("forking_disabled"));
+        assertEquals(overall, ((Number) nil.get("overallScore")).doubleValue());
+    }
+
     private ObjectNode pull(String field, Object value) {
         ObjectNode node = mapper.createObjectNode();
         if (value instanceof Instant instant) {

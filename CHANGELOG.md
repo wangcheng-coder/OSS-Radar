@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.16 — 2026-12-14
+
+### Added
+- Health reports add `forking_disabled` only when `allow_forking` is the boolean false. A missing field, null, a non-boolean value, and true do not add the flag. Evidence records `forkingAllowed` only for a boolean. The score is unchanged.
+
 ## 0.1.15 — 2026-12-14
 
 ### Added
