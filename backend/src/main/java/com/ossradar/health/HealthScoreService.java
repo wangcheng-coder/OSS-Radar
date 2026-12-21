@@ -81,7 +81,7 @@ public class HealthScoreService {
                 "Contributor lists may be truncated by GitHub API pagination.",
                 "Documentation/CI signals are heuristic without cloning the repository.",
                 "An archived repository caps the maintenance score at 15.",
-                "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; a missing profile does not invent those flags.",
+                "A push older than 365 days adds stale_commit. README and SECURITY.md come from the GitHub community profile; only a reported null file adds the corresponding missing flag, not an omitted field.",
                 "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml.",
                 "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points.",
                 "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag.",
@@ -119,8 +119,12 @@ public class HealthScoreService {
             evidence.put("daysSincePush", daysSincePush);
         }
         if (communityFetched(communityProfile)) {
-            evidence.put("readmePresent", filePresent(communityProfile, "readme"));
-            evidence.put("securityPolicyPresent", filePresent(communityProfile, "security"));
+            if (communityProfile.path("files").has("readme")) {
+                evidence.put("readmePresent", filePresent(communityProfile, "readme"));
+            }
+            if (communityProfile.path("files").has("security")) {
+                evidence.put("securityPolicyPresent", filePresent(communityProfile, "security"));
+            }
             if (communityProfile.path("files").has("codeowners")) {
                 evidence.put("codeownersPresent", filePresent(communityProfile, "codeowners"));
             }
@@ -147,10 +151,10 @@ public class HealthScoreService {
             riskFlags.add("stale_commit");
         }
         if (communityFetched(communityProfile)) {
-            if (!filePresent(communityProfile, "readme")) {
+            if (communityProfile.path("files").has("readme") && !filePresent(communityProfile, "readme")) {
                 riskFlags.add("missing_readme");
             }
-            if (!filePresent(communityProfile, "security")) {
+            if (communityProfile.path("files").has("security") && !filePresent(communityProfile, "security")) {
                 riskFlags.add("missing_security_policy");
             }
             if (communityProfile.path("files").has("codeowners") && !filePresent(communityProfile, "codeowners")) {
@@ -392,13 +396,13 @@ public class HealthScoreService {
             if (filePresent(community, "readme")) {
                 score += 10;
                 evidence.add("readme");
-            } else {
+            } else if (community.path("files").has("readme")) {
                 evidence.add("readme_absent");
             }
             if (filePresent(community, "security")) {
                 score += 5;
                 evidence.add("security_policy");
-            } else {
+            } else if (community.path("files").has("security")) {
                 evidence.add("security_policy_absent");
             }
         }

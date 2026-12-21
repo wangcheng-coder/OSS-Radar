@@ -460,6 +460,19 @@ class HealthScoreServiceTest {
     }
 
     @Test
+    void partialCommunityFileDataDoesNotClaimAnUnobservedFileIsMissing() {
+        ObjectNode profile = mapper.createObjectNode();
+        profile.putObject("files").putNull("readme");
+        var report = service.score(baseRepo(), List.of(), List.of(), profile);
+        var evidence = (Map<?, ?>) report.get("evidence");
+        assertEquals(false, evidence.get("readmePresent"));
+        assertFalse(evidence.containsKey("securityPolicyPresent"));
+        assertTrue(((List<?>) report.get("riskFlags")).contains("missing_readme"));
+        assertFalse(((List<?>) report.get("riskFlags")).contains("missing_security_policy"));
+        assertFalse(report.get("dimensions").toString().contains("security_policy_absent"));
+    }
+
+    @Test
     void flagsAFewOpenPullsOnlyWhenEveryDatedItemIsOlderThan90Days() {
         ObjectNode repo = baseRepo();
         Map<String, Object> missing = service.score(repo, List.of(), List.of());
