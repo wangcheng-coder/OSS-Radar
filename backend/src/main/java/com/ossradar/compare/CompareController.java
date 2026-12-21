@@ -58,13 +58,18 @@ public class CompareController {
                 gitHubClient.getCommunityProfile(owner, name),
                 gitHubClient.hasWorkflows(owner, name));
         Map<String, Object> row = new LinkedHashMap<>();
-        row.put("stars", repo.path("stargazers_count").asInt());
-        row.put("forks", repo.path("forks_count").asInt());
-        row.put("openIssues", repo.path("open_issues_count").asInt());
+        row.put("stars", reportedCount(repo, "stargazers_count"));
+        row.put("forks", reportedCount(repo, "forks_count"));
+        row.put("openIssues", reportedCount(repo, "open_issues_count"));
         row.put("license", repo.path("license").path("spdx_id").asText(null));
         row.put("language", repo.path("language").asText(null));
         row.put("health", health);
         return row;
+    }
+
+    private static Number reportedCount(JsonNode repository, String field) {
+        JsonNode value = repository.path(field);
+        return value.isIntegralNumber() ? value.numberValue() : null;
     }
 
     public record CompareRequest(List<String> repositories) {}

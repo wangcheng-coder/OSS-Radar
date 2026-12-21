@@ -12,6 +12,20 @@ import static org.mockito.Mockito.*;
 
 class CompareControllerTest {
     @Test
+    void comparisonDistinguishesUnreportedCountersFromRealZero() {
+        var client = mock(GitHubClient.class);
+        var repo = new ObjectMapper().createObjectNode().put("stargazers_count", 0).putNull("forks_count");
+        when(client.getRepository("Owner", "A")).thenReturn(repo);
+        var response = new CompareController(client).compare(new CompareController.CompareRequest(List.of("Owner/A")));
+        var row = (Map<?, ?>) ((List<?>) response.get("repositories")).get(0);
+        assertEquals(0, row.get("stars"));
+        for (String field : List.of("forks", "openIssues")) {
+            org.junit.jupiter.api.Assertions.assertTrue(row.containsKey(field));
+            org.junit.jupiter.api.Assertions.assertNull(row.get(field));
+        }
+    }
+
+    @Test
     void rejectsAnInvalidBatchBeforeLoadingAnyRepository() {
         var client = mock(GitHubClient.class);
         var controller = new CompareController(client);
