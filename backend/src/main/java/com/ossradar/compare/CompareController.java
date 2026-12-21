@@ -4,7 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.ossradar.github.GitHubClient;
 import com.ossradar.health.HealthScoreService;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,28 +27,37 @@ public class CompareController {
     @PostMapping
     public Map<String, Object> compare(@RequestBody CompareRequest req) {
         List<Map<String, Object>> rows = new ArrayList<>();
+        Map<String, Map<String, Object>> evidenceByName = new HashMap<>();
         for (String fullName : req.repositories()) {
             String[] parts = GitHubClient.splitFullName(fullName);
-            JsonNode repo = gitHubClient.getRepository(parts[0], parts[1]);
-            var health = healthScoreService.score(
-                    repo,
-                    gitHubClient.listReleases(parts[0], parts[1]),
-                    gitHubClient.listContributors(parts[0], parts[1]),
-                    gitHubClient.getCommunityProfile(parts[0], parts[1]),
-                    gitHubClient.hasWorkflows(parts[0], parts[1]));
+            var evidence = evidenceByName.computeIfAbsent(fullName.toLowerCase(Locale.ROOT),
+                    key -> loadEvidence(parts[0], parts[1]));
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("fullName", fullName);
-            row.put("stars", repo.path("stargazers_count").asInt());
-            row.put("forks", repo.path("forks_count").asInt());
-            row.put("openIssues", repo.path("open_issues_count").asInt());
-            row.put("license", repo.path("license").path("spdx_id").asText(null));
-            row.put("language", repo.path("language").asText(null));
-            row.put("health", health);
+            row.putAll(evidence);
             rows.add(row);
         }
         return Map.of(
                 "note", "Comparison is evidence-based; ranking by stars alone is intentionally avoided.",
                 "repositories", rows);
+    }
+
+    private Map<String, Object> loadEvidence(String owner, String name) {
+        JsonNode repo = gitHubClient.getRepository(owner, name);
+        var health = healthScoreService.score(
+                repo,
+                gitHubClient.listReleases(owner, name),
+                gitHubClient.listContributors(owner, name),
+                gitHubClient.getCommunityProfile(owner, name),
+                gitHubClient.hasWorkflows(owner, name));
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("stars", repo.path("stargazers_count").asInt());
+        row.put("forks", repo.path("forks_count").asInt());
+        row.put("openIssues", repo.path("open_issues_count").asInt());
+        row.put("license", repo.path("license").path("spdx_id").asText(null));
+        row.put("language", repo.path("language").asText(null));
+        row.put("health", health);
+        return row;
     }
 
     public record CompareRequest(List<String> repositories) {}
