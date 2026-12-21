@@ -34,6 +34,19 @@ class GitHubClientTest {
     }
 
     @Test
+    void preservesAnUnlistedUpstreamStatus() {
+        RestTemplate rest = mock(RestTemplate.class);
+        when(rest.getForEntity(any(URI.class), eq(JsonNode.class)))
+                .thenThrow(new RestClientResponseException(
+                        "overloaded", 529, "Overloaded", null, new byte[0], StandardCharsets.UTF_8));
+        var client = new GitHubClient(rest, "https://api.github.com");
+        var problem = org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> client.getRepository("acme", "demo"));
+        org.junit.jupiter.api.Assertions.assertEquals(529, problem.getStatusCode().value());
+    }
+
+    @Test
     void missingCommunityProfileReturnsNull() {
         RestTemplate rest = mock(RestTemplate.class);
         when(rest.getForEntity(any(URI.class), eq(JsonNode.class)))

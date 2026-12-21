@@ -107,7 +107,7 @@ public class GitHubClient {
             ResponseEntity<JsonNode> response = restTemplate.getForEntity(URI.create(url), JsonNode.class);
             return response.getBody();
         } catch (RestClientResponseException ex) {
-            throw new ResponseStatusException(HttpStatus.valueOf(ex.getStatusCode().value()), ex.getResponseBodyAsString());
+            throw new ResponseStatusException(ex.getStatusCode(), ex.getResponseBodyAsString());
         }
     }
 
