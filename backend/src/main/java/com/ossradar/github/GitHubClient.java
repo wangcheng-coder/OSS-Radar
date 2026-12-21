@@ -112,8 +112,8 @@ public class GitHubClient {
     }
 
     public static String[] splitFullName(String fullName) {
-        String[] parts = fullName.split("/");
-        if (parts.length != 2) {
+        String[] parts = fullName == null ? new String[0] : fullName.split("/", -1);
+        if (parts.length != 2 || parts[0].isBlank() || parts[1].isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fullName must be owner/repo");
         }
         return parts;

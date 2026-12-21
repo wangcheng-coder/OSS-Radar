@@ -12,6 +12,19 @@ import static org.mockito.Mockito.*;
 
 class CompareControllerTest {
     @Test
+    void rejectsAnInvalidBatchBeforeLoadingAnyRepository() {
+        var client = mock(GitHubClient.class);
+        var controller = new CompareController(client);
+        for (String bad : java.util.Arrays.asList(null, "/repo", "owner/repo/", "owner/ ")) {
+            var input = new CompareController.CompareRequest(java.util.Arrays.asList("owner/valid", bad));
+            var error = org.junit.jupiter.api.Assertions.assertThrows(
+                    org.springframework.web.server.ResponseStatusException.class, () -> controller.compare(input));
+            assertEquals(400, error.getStatusCode().value());
+        }
+        verifyNoInteractions(client);
+    }
+
+    @Test
     void repeatedRepositoryKeepsRequestedRowsButLoadsEvidenceOnlyOncePerRequest() {
         GitHubClient client = mock(GitHubClient.class);
         var node = new ObjectMapper().createObjectNode().put("stargazers_count", 7);

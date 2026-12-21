@@ -9,6 +9,8 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.List;
 import java.util.Map;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -28,8 +30,13 @@ public class CompareController {
     public Map<String, Object> compare(@RequestBody CompareRequest req) {
         List<Map<String, Object>> rows = new ArrayList<>();
         Map<String, Map<String, Object>> evidenceByName = new HashMap<>();
-        for (String fullName : req.repositories()) {
-            String[] parts = GitHubClient.splitFullName(fullName);
+        if (req == null || req.repositories() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "repositories array is required");
+        }
+        var parsed = req.repositories().stream().map(GitHubClient::splitFullName).toList();
+        for (int i = 0; i < parsed.size(); i++) {
+            String fullName = req.repositories().get(i);
+            String[] parts = parsed.get(i);
             var evidence = evidenceByName.computeIfAbsent(fullName.toLowerCase(Locale.ROOT),
                     key -> loadEvidence(parts[0], parts[1]));
             Map<String, Object> row = new LinkedHashMap<>();
