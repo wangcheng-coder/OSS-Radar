@@ -129,6 +129,7 @@ class HealthScoreServiceTest {
         assertEquals(15.0, ((Number) dimensions.get(0).get("score")).doubleValue());
         assertEquals(true, ((Map<?, ?>) score.get("evidence")).get("archived"));
         assertTrue(((List<?>) score.get("riskFlags")).contains("archived"));
+        assertFalse(((List<?>) score.get("missingData")).contains("archived"));
         assertTrue(((List<?>) score.get("riskFlags")).contains("missing_license"));
         assertFalse(((List<?>) score.get("riskFlags")).contains("stale_commit"));
     }

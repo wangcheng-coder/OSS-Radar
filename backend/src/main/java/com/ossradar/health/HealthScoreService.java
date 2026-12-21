@@ -58,7 +58,6 @@ public class HealthScoreService {
                     maintenance.definition(),
                     "archived=true; " + maintenance.calculation() + "; score capped at 15",
                     maintenance.inputs());
-            missing.add("archived");
         }
         Instant latestRelease = latestReleaseInstant(releases);
         Dimension release = scoreRelease(releases, latestRelease, now, missing);
