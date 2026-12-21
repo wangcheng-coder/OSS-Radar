@@ -2,6 +2,7 @@ package com.ossradar.health;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -296,11 +297,11 @@ public class HealthScoreService {
 
     private Dimension scoreMaintenance(JsonNode repo, Instant now, List<String> missing) {
         String pushed = text(repo, "pushed_at");
-        if (pushed == null) {
+        Long days = ageDays(pushed, now);
+        if (days == null) {
             missing.add("pushed_at");
             return Dimension.of("maintenance", 40, "Recent push activity and issue load", "missing pushed_at; neutral baseline", List.of());
         }
-        long days = ChronoUnit.DAYS.between(Instant.parse(pushed), now);
         double freshness = days <= 7 ? 100 : days <= 30 ? 85 : days <= 90 ? 65 : days <= 180 ? 45 : days <= 365 ? 25 : 10;
         int openIssues = repo.path("open_issues_count").asInt(0);
         double issuePenalty = Math.min(30, openIssues / 20.0);
@@ -318,12 +319,12 @@ public class HealthScoreService {
             missing.add("releases");
             return Dimension.of("release_consistency", 35, "Release cadence and recency", "no releases in sample", List.of("releaseCount=0"));
         }
-        String published = text(releases.get(0), "published_at");
-        if (published == null) {
-            published = text(releases.get(0), "created_at");
+        Instant published = releaseInstant(releases.get(0));
+        Long days = published == null ? null : ChronoUnit.DAYS.between(published, now);
+        if (days == null) {
+            missing.add("release_date");
         }
-        long days = published == null ? 999 : ChronoUnit.DAYS.between(Instant.parse(published), now);
-        double recency = days <= 30 ? 100 : days <= 90 ? 80 : days <= 180 ? 60 : days <= 365 ? 40 : 20;
+        double recency = days == null ? 20 : days <= 30 ? 100 : days <= 90 ? 80 : days <= 180 ? 60 : days <= 365 ? 40 : 20;
         double volume = Math.min(100, releases.size() * 12.0);
         double score = recency * 0.7 + volume * 0.3;
         return Dimension.of(
@@ -442,14 +443,8 @@ public class HealthScoreService {
         if (releases == null || releases.isEmpty()) {
             return null;
         }
-        String published = text(releases.get(0), "published_at");
-        if (published == null) {
-            published = text(releases.get(0), "created_at");
-        }
-        if (published == null) {
-            return null;
-        }
-        return ChronoUnit.DAYS.between(Instant.parse(published), now);
+        Instant published = releaseInstant(releases.get(0));
+        return published == null ? null : ChronoUnit.DAYS.between(published, now);
     }
 
     private static Long pullAgeDays(JsonNode pull, Instant now) {
@@ -468,11 +463,31 @@ public class HealthScoreService {
     }
 
     private static Long daysSincePush(JsonNode repo, Instant now) {
-        String pushed = text(repo, "pushed_at");
-        if (pushed == null) {
+        return ageDays(text(repo, "pushed_at"), now);
+    }
+
+    private static Long ageDays(String date, Instant now) {
+        Instant time = parseInstant(date);
+        return time == null ? null : ChronoUnit.DAYS.between(time, now);
+    }
+
+    private static Instant releaseInstant(JsonNode release) {
+        if (release == null) {
             return null;
         }
-        return ChronoUnit.DAYS.between(Instant.parse(pushed), now);
+        Instant published = parseInstant(text(release, "published_at"));
+        return published != null ? published : parseInstant(text(release, "created_at"));
+    }
+
+    private static Instant parseInstant(String date) {
+        if (date == null || date.isBlank()) {
+            return null;
+        }
+        try {
+            return Instant.parse(date);
+        } catch (DateTimeParseException ex) {
+            return null;
+        }
     }
 
     private static boolean communityFetched(JsonNode community) {

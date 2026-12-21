@@ -11,7 +11,7 @@ OSS Radar helps teams evaluate open-source projects with **evidence-based** metr
 - Contributor and release summaries
 - Watchlist CRUD
 - Compare repositories
-- JSON / Markdown reports. Markdown exports also list risk flags and missing inputs before the evidence block, using the same identifiers as the JSON report.
+- JSON / Markdown reports. Missing or invalid push dates use the neutral maintenance baseline. Unusable release publication dates fall back to creation dates; if neither is usable, reports mark the release date missing instead of inventing its age. Markdown exports also list risk flags and missing inputs before the evidence block, using the same identifiers as the JSON report.
 - MCP-style tools under `/api/mcp/tools`
 - English + zh-CN UI
 

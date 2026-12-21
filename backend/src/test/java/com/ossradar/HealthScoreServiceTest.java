@@ -739,6 +739,33 @@ class HealthScoreServiceTest {
         throw new AssertionError(id);
     }
 
+    @Test
+    void missingOrMalformedTimestampsDoNotInvalidateTheReport() {
+        ObjectNode repo = baseRepo();
+        repo.put("pushed_at", "unknown");
+        ObjectNode release = mapper.createObjectNode().put("published_at", "not-a-date");
+        var report = service.score(repo, List.of(release), List.of());
+        assertEquals(40.0, dimensionScore(report, "maintenance"));
+        var missing = (List<?>) report.get("missingData");
+        assertTrue(missing.contains("pushed_at"));
+        assertTrue(missing.contains("release_date"));
+        var evidence = (Map<?, ?>) report.get("evidence");
+        assertFalse(evidence.containsKey("daysSincePush"));
+        assertFalse(evidence.containsKey("daysSinceRelease"));
+        assertTrue(((List<?>) report.get("riskFlags")).contains("no_recent_release"));
+    }
+
+    @Test
+    void unusablePublishedDateFallsBackToTheReleaseCreationDate() {
+        ObjectNode repo = baseRepo();
+        ObjectNode release = mapper.createObjectNode().put("published_at", " ")
+                .put("created_at", Instant.now().minus(8, ChronoUnit.DAYS).toString());
+        var report = service.score(repo, List.of(release), List.of());
+        assertEquals(8L, ((Map<?, ?>) report.get("evidence")).get("daysSinceRelease"));
+        assertFalse(((List<?>) report.get("riskFlags")).contains("no_recent_release"));
+        assertFalse(((List<?>) report.get("missingData")).contains("release_date"));
+    }
+
     private ObjectNode baseRepo() {
         ObjectNode repo = mapper.createObjectNode();
         repo.put("full_name", "acme/risk");
