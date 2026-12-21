@@ -19,6 +19,29 @@ class HealthScoreServiceTest {
     private final HealthScoreService service = new HealthScoreService();
 
     @Test
+    void nullReleaseSampleIsReportedAsMissing() {
+        var report = service.score(baseRepo(), null, List.of());
+        assertEquals(0, ((Map<?, ?>) report.get("evidence")).get("releaseCountSample"));
+        assertTrue(((List<?>) report.get("missingData")).contains("releases"));
+        assertTrue(((List<?>) report.get("riskFlags")).contains("no_recent_release"));
+    }
+
+    @Test
+    void releaseRecencyIsIndependentOfSampleOrder() {
+        var outdated = mapper.createObjectNode().put("published_at", Instant.now().minus(500, ChronoUnit.DAYS).toString());
+        var current = mapper.createObjectNode().put("created_at", Instant.now().minus(2, ChronoUnit.DAYS).toString());
+        var undated = mapper.createObjectNode().put("published_at", "invalid");
+        var repo = baseRepo();
+        var first = service.score(repo, List.of(undated, outdated, current), List.of());
+        var second = service.score(repo, List.of(current, outdated, undated), List.of());
+        assertEquals(2L, ((Map<?, ?>) first.get("evidence")).get("daysSinceRelease"));
+        assertFalse(((List<?>) first.get("missingData")).contains("release_date"));
+        assertFalse(((List<?>) first.get("riskFlags")).contains("no_recent_release"));
+        assertEquals(second.get("dimensions"), first.get("dimensions"));
+        assertEquals(second.get("overallScore"), first.get("overallScore"));
+    }
+
+    @Test
     void scoresFixtureRepositoryWithEvidence() {
         ObjectNode repo = mapper.createObjectNode();
         repo.put("full_name", "acme/demo");

@@ -60,7 +60,8 @@ public class HealthScoreService {
                     maintenance.inputs());
             missing.add("archived");
         }
-        Dimension release = scoreRelease(releases, now, missing);
+        Instant latestRelease = latestReleaseInstant(releases);
+        Dimension release = scoreRelease(releases, latestRelease, now, missing);
         Dimension community = scoreCommunity(repo, contributors, missing);
         Dimension docsCi = scoreDocsCi(repo, communityProfile, missing);
 
@@ -84,7 +85,7 @@ public class HealthScoreService {
                 "open_issues_count at or above 100 adds open_issues_risk. A fork with no push, or a push older than 180 days, adds inactive_fork. A contributor sample of exactly one person adds bus_factor; an empty sample does not. missing_ci is set only when the .github/workflows listing was fetched and contains no workflow yaml.",
                 "A null or blank SPDX id adds missing_license. SPDX id NOASSERTION adds license_spdx_unknown, does not add missing_license, and does not add the documentation license points.",
                 "A topics array with no non-blank name adds empty_topics and evidence topicCount 0. A repository payload without a topics array does not add that flag.",
-                "An empty release sample, a release with no published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not.",
+                "An empty release sample, a sample with no usable published_at or created_at, or a latest release older than 365 days adds no_recent_release. A release published exactly 365 days ago does not.",
                 "A GPL, LGPL, or AGPL SPDX id, or a known weak-copyleft id such as MPL-2.0, adds license_copyleft. MIT, Apache-2.0, a blank id, and NOASSERTION do not.",
                 "A fetched contributor sample with nobody in it adds no_contributors. A null sample does not, and a sample of one person stays bus_factor only.",
                 "A non-blank default_branch other than main or master adds default_branch_uncommon. Comparison is case-sensitive. A missing, null, or blank field does not add the flag, and the score is unchanged.",
@@ -105,7 +106,7 @@ public class HealthScoreService {
         evidence.put("openIssues", repo.path("open_issues_count").asInt(-1));
         evidence.put("stars", repo.path("stargazers_count").asInt(-1));
         evidence.put("forks", repo.path("forks_count").asInt(-1));
-        evidence.put("releaseCountSample", releases.size());
+        evidence.put("releaseCountSample", releases == null ? 0 : releases.size());
         evidence.put("contributorCountSample", contributors == null ? 0 : contributors.size());
         evidence.put("fork", repo.path("fork").asBoolean(false));
         if (workflowsPresent != null) {
@@ -177,7 +178,7 @@ public class HealthScoreService {
         if (topicsPresent(repo) && topicCount(repo) == 0) {
             riskFlags.add("empty_topics");
         }
-        Long daysSinceRelease = daysSinceRelease(releases, now);
+        Long daysSinceRelease = latestRelease == null ? null : ChronoUnit.DAYS.between(latestRelease, now);
         if (daysSinceRelease != null) {
             evidence.put("daysSinceRelease", daysSinceRelease);
         }
@@ -314,12 +315,11 @@ public class HealthScoreService {
                 List.of("pushed_at=" + pushed, "open_issues_count=" + openIssues + " (includes open pull requests)"));
     }
 
-    private Dimension scoreRelease(List<JsonNode> releases, Instant now, List<String> missing) {
+    private Dimension scoreRelease(List<JsonNode> releases, Instant published, Instant now, List<String> missing) {
         if (releases == null || releases.isEmpty()) {
             missing.add("releases");
             return Dimension.of("release_consistency", 35, "Release cadence and recency", "no releases in sample", List.of("releaseCount=0"));
         }
-        Instant published = releaseInstant(releases.get(0));
         Long days = published == null ? null : ChronoUnit.DAYS.between(published, now);
         if (days == null) {
             missing.add("release_date");
@@ -439,12 +439,17 @@ public class HealthScoreService {
         return COPYLEFT_IDS.contains(id);
     }
 
-    private static Long daysSinceRelease(List<JsonNode> releases, Instant now) {
-        if (releases == null || releases.isEmpty()) {
-            return null;
+    private static Instant latestReleaseInstant(List<JsonNode> releases) {
+        Instant latest = null;
+        if (releases != null) {
+            for (JsonNode release : releases) {
+                Instant candidate = releaseInstant(release);
+                if (candidate != null && (latest == null || candidate.isAfter(latest))) {
+                    latest = candidate;
+                }
+            }
         }
-        Instant published = releaseInstant(releases.get(0));
-        return published == null ? null : ChronoUnit.DAYS.between(published, now);
+        return latest;
     }
 
     private static Long pullAgeDays(JsonNode pull, Instant now) {
