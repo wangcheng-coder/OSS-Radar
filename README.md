@@ -11,7 +11,7 @@ OSS Radar helps teams evaluate open-source projects with **evidence-based** metr
 - Contributor and release summaries
 - Watchlist CRUD
 - Compare repositories
-- JSON / Markdown reports
+- JSON / Markdown reports. Markdown exports also list risk flags and missing inputs before the evidence block, using the same identifiers as the JSON report.
 - MCP-style tools under `/api/mcp/tools`
 - English + zh-CN UI
 

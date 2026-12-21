@@ -37,10 +37,24 @@ public class ReportController {
         sb.append("- Model: ").append(report.get("modelVersion")).append("\n");
         sb.append("- Analyzed at: ").append(report.get("analyzedAt")).append("\n");
         sb.append("- Overall score: ").append(report.get("overallScore")).append("\n\n");
+        appendSignals(sb, "Risk flags", report.get("riskFlags"), "No risk flags reported.");
+        appendSignals(sb, "Missing data", report.get("missingData"), "No missing inputs reported.");
         sb.append("## Evidence\n\n```json\n");
         sb.append(objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(report.get("evidence")));
         sb.append("\n```\n");
         return sb.toString();
+    }
+
+    private static void appendSignals(StringBuilder sb, String heading, Object value, String whenEmpty) {
+        sb.append("## ").append(heading).append("\n\n");
+        if (value instanceof List<?> signals && !signals.isEmpty()) {
+            for (Object signal : signals) {
+                sb.append("- ").append(signal).append('\n');
+            }
+        } else {
+            sb.append(whenEmpty).append('\n');
+        }
+        sb.append('\n');
     }
 
     private Map<String, Object> build(String owner, String repo) {
