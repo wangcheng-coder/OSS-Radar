@@ -37,12 +37,28 @@ public class ReportController {
         sb.append("- Model: ").append(report.get("modelVersion")).append("\n");
         sb.append("- Analyzed at: ").append(report.get("analyzedAt")).append("\n");
         sb.append("- Overall score: ").append(report.get("overallScore")).append("\n\n");
+        appendScoreBreakdown(sb, report.get("dimensions"));
         appendSignals(sb, "Risk flags", report.get("riskFlags"), "No risk flags reported.");
         appendSignals(sb, "Missing data", report.get("missingData"), "No missing inputs reported.");
         sb.append("## Evidence\n\n```json\n");
         sb.append(objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(report.get("evidence")));
         sb.append("\n```\n");
         return sb.toString();
+    }
+
+    private static void appendScoreBreakdown(StringBuilder sb, Object value) {
+        if (!(value instanceof List<?> dimensions) || dimensions.isEmpty()) {
+            return;
+        }
+        sb.append("## Score breakdown\n\n");
+        for (Object entry : dimensions) {
+            if (entry instanceof Map<?, ?> dimension) {
+                sb.append("- ").append(dimension.get("id")).append(": ")
+                        .append(dimension.get("score")).append("/100. ")
+                        .append(dimension.get("calculation")).append('\n');
+            }
+        }
+        sb.append('\n');
     }
 
     private static void appendSignals(StringBuilder sb, String heading, Object value, String whenEmpty) {

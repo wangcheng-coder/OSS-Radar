@@ -14,6 +14,24 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 class ReportMarkdownTest {
     @Test
+    void exportExplainsEachDimensionUsingItsCalculatedScore() throws Exception {
+        var client = mock(GitHubClient.class);
+        var mapper = new ObjectMapper();
+        when(client.getRepository("a", "b")).thenReturn(mapper.createObjectNode().put("archived", true));
+        var mvc = MockMvcBuilders.standaloneSetup(new ReportController(client, mapper)).build();
+        var json = mapper.readTree(mvc.perform(get("/api/reports/a/b.json"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+        var md = mvc.perform(get("/api/reports/a/b.md"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(md.contains("## Score breakdown\n"));
+        for (var dimension : json.path("dimensions")) {
+            assertTrue(md.contains("- " + dimension.path("id").asText() + ": "
+                    + dimension.path("score").asText() + "/100"), dimension.toString());
+            assertTrue(md.contains(dimension.path("calculation").asText()));
+        }
+    }
+
+    @Test
     void exportShowsTheSameFlagsAndMissingInputsAsJson() throws Exception {
         var mapper = new ObjectMapper();
         var repo = mapper.createObjectNode().put("archived", true).put("full_name", "example/sample");
